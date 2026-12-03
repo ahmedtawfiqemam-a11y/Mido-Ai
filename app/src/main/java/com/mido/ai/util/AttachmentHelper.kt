@@ -216,7 +216,7 @@ object AttachmentHelper {
             }
             if (bitmaps.isEmpty()) return null
             val labels = bitmaps.indices.map { "ص ${it + 1}" }
-            val outFile = buildStoryboardGrid(context, bitmaps, labels, "pdf_scan")
+            val outFile = buildStoryboardGrid(context, bitmaps, labels, "pdf_scan") ?: return null
             outFile to bitmaps.size
         } catch (_: Exception) {
             null

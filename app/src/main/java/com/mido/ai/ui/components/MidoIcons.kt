@@ -346,6 +346,27 @@ fun MidoShieldCheckIcon(
 }
 
 @Composable
+fun MidoStorageIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextPrimary,
+    iconSize: Dp = 22.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.85f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(3.5f * u, 6f * u),
+            size = Size(17f * u, 12f * u),
+            cornerRadius = CornerRadius(3.2f * u, 3.2f * u),
+            style = stroke
+        )
+        drawLine(tint, Offset(4f * u, 11f * u), Offset(20f * u, 11f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+        drawCircle(tint, radius = 1.2f * u, center = Offset(16.2f * u, 14.5f * u))
+    }
+}
+
+@Composable
 fun MidoArchiveBoxIcon(
     modifier: Modifier = Modifier,
     tint: Color = MidoColors.TextPrimary,
