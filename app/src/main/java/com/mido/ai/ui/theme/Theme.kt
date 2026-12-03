@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -84,25 +85,25 @@ object MidoColors {
     var OledBlack by mutableStateOf(Color(0xFF000000))
     var SoftBlack by mutableStateOf(Color(0xFF0B0B0E))
     var ScaffoldBg by mutableStateOf(Color(0xFF000000))
-    var SurfaceCard by mutableStateOf(Color(0xFF161618))
-    var CapsuleSurface by mutableStateOf(Color(0xFF1E1E20))
-    var InputSurface by mutableStateOf(Color(0xFF202022))
+    var SurfaceCard by mutableStateOf(Color(0xFF16161A))
+    var CapsuleSurface by mutableStateOf(Color(0xFF1E1E22))
+    var InputSurface by mutableStateOf(Color(0xFF202025))
     var GlassSurface by mutableStateOf(Color(0xFF17171D))
     var GlassPopoverBg by mutableStateOf(Color(0xFF26262C))
     var SheetBg by mutableStateOf(Color(0xFF0E0E13))
     var DrawerBg by mutableStateOf(Color(0xFF131317))
     var DrawerActiveRow by mutableStateOf(Color(0xFF2B2B31))
-    var UserBubble by mutableStateOf(Color(0xFF232327))
+    var UserBubble by mutableStateOf(Color(0xFF232328))
     var CodeBlockBg by mutableStateOf(Color(0xFF101014))
     var CodeHeaderBg by mutableStateOf(Color(0xFF181820))
-    var BorderSubtle by mutableStateOf(Color(0xFF2C2C30))
-    var DividerSubtle by mutableStateOf(Color(0xFF242428))
+    var BorderSubtle by mutableStateOf(Color(0xFF2C2C32))
+    var DividerSubtle by mutableStateOf(Color(0xFF24242A))
 
-    var PurpleAccent by mutableStateOf(Color(0xFFA855F7))
-    var OnAccent by mutableStateOf(Color.White)
-    var AccentGradientLight by mutableStateOf(Color(0xFFC084FC))
-    var AccentGradientDark by mutableStateOf(Color(0xFF7E22CE))
-    var PurpleDim by mutableStateOf(Color(0xFF472C63))
+    var PurpleAccent by mutableStateOf(AppAccentColor.PURPLE.resolvePrimary(true))
+    var OnAccent by mutableStateOf(AppAccentColor.PURPLE.resolveOnPrimary(true))
+    var AccentGradientLight by mutableStateOf(AppAccentColor.PURPLE.resolveLightStop(true))
+    var AccentGradientDark by mutableStateOf(AppAccentColor.PURPLE.resolveDarkStop(true))
+    var PurpleDim by mutableStateOf(lerp(AppAccentColor.PURPLE.resolvePrimary(true), Color(0xFF141418), 0.70f))
 
     var TextPrimary by mutableStateOf(Color(0xFFF5F5F7))
     var TextSecondary by mutableStateOf(Color(0xFF8E8E93))
@@ -121,56 +122,58 @@ object MidoColors {
         val darkStop = accent.resolveDarkStop(isDark)
         val dim = lerp(primary, if (isDark) Color(0xFF141418) else Color(0xFFEAEAEE), 0.70f)
 
-        if (IsDarkTheme != isDark) IsDarkTheme = isDark
-        if (PurpleAccent != primary) PurpleAccent = primary
-        if (OnAccent != onPrimary) OnAccent = onPrimary
-        if (AccentGradientLight != lightStop) AccentGradientLight = lightStop
-        if (AccentGradientDark != darkStop) AccentGradientDark = darkStop
-        if (PurpleDim != dim) PurpleDim = dim
+        Snapshot.withoutReadObservation {
+            if (IsDarkTheme != isDark) IsDarkTheme = isDark
+            if (PurpleAccent != primary) PurpleAccent = primary
+            if (OnAccent != onPrimary) OnAccent = onPrimary
+            if (AccentGradientLight != lightStop) AccentGradientLight = lightStop
+            if (AccentGradientDark != darkStop) AccentGradientDark = darkStop
+            if (PurpleDim != dim) PurpleDim = dim
 
-        if (isDark) {
-            val oled = Color(0xFF000000)
-            val soft = Color(0xFF0B0B0E)
-            val bg = if (pureOledBlack) oled else soft
-            if (OledBlack != oled) OledBlack = oled
-            if (SoftBlack != soft) SoftBlack = soft
-            if (ScaffoldBg != bg) ScaffoldBg = bg
-            if (SurfaceCard != Color(0xFF16161A)) SurfaceCard = Color(0xFF16161A)
-            if (CapsuleSurface != Color(0xFF1E1E22)) CapsuleSurface = Color(0xFF1E1E22)
-            if (InputSurface != Color(0xFF202025)) InputSurface = Color(0xFF202025)
-            if (GlassSurface != Color(0xFF17171D)) GlassSurface = Color(0xFF17171D)
-            if (GlassPopoverBg != Color(0xFF26262C)) GlassPopoverBg = Color(0xFF26262C)
-            if (SheetBg != Color(0xFF0E0E13)) SheetBg = Color(0xFF0E0E13)
-            if (DrawerBg != Color(0xFF131317)) DrawerBg = Color(0xFF131317)
-            if (DrawerActiveRow != Color(0xFF2B2B31)) DrawerActiveRow = Color(0xFF2B2B31)
-            if (UserBubble != Color(0xFF232328)) UserBubble = Color(0xFF232328)
-            if (CodeBlockBg != Color(0xFF101014)) CodeBlockBg = Color(0xFF101014)
-            if (CodeHeaderBg != Color(0xFF181820)) CodeHeaderBg = Color(0xFF181820)
-            if (BorderSubtle != Color(0xFF2C2C32)) BorderSubtle = Color(0xFF2C2C32)
-            if (DividerSubtle != Color(0xFF24242A)) DividerSubtle = Color(0xFF24242A)
-            if (TextPrimary != Color(0xFFF5F5F7)) TextPrimary = Color(0xFFF5F5F7)
-            if (TextSecondary != Color(0xFF8E8E93)) TextSecondary = Color(0xFF8E8E93)
-        } else {
-            val lightBg = Color(0xFFF6F6FA)
-            val lightSoft = Color(0xFFFDFDFF)
-            if (OledBlack != lightBg) OledBlack = lightBg
-            if (SoftBlack != lightSoft) SoftBlack = lightSoft
-            if (ScaffoldBg != lightBg) ScaffoldBg = lightBg
-            if (SurfaceCard != Color(0xFFFFFFFF)) SurfaceCard = Color(0xFFFFFFFF)
-            if (CapsuleSurface != Color(0xFFECECF2)) CapsuleSurface = Color(0xFFECECF2)
-            if (InputSurface != Color(0xFFFFFFFF)) InputSurface = Color(0xFFFFFFFF)
-            if (GlassSurface != Color(0xFFFEFEFF)) GlassSurface = Color(0xFFFEFEFF)
-            if (GlassPopoverBg != Color(0xFFFFFFFF)) GlassPopoverBg = Color(0xFFFFFFFF)
-            if (SheetBg != Color(0xFFF7F7FB)) SheetBg = Color(0xFFF7F7FB)
-            if (DrawerBg != Color(0xFFF3F3F8)) DrawerBg = Color(0xFFF3F3F8)
-            if (DrawerActiveRow != Color(0xFFE3E3EC)) DrawerActiveRow = Color(0xFFE3E3EC)
-            if (UserBubble != Color(0xFFE8E8F0)) UserBubble = Color(0xFFE8E8F0)
-            if (CodeBlockBg != Color(0xFF14141A)) CodeBlockBg = Color(0xFF14141A)
-            if (CodeHeaderBg != Color(0xFF1E1E27)) CodeHeaderBg = Color(0xFF1E1E27)
-            if (BorderSubtle != Color(0xFFDCDCE6)) BorderSubtle = Color(0xFFDCDCE6)
-            if (DividerSubtle != Color(0xFFE6E6EF)) DividerSubtle = Color(0xFFE6E6EF)
-            if (TextPrimary != Color(0xFF111116)) TextPrimary = Color(0xFF111116)
-            if (TextSecondary != Color(0xFF63636D)) TextSecondary = Color(0xFF63636D)
+            if (isDark) {
+                val oled = Color(0xFF000000)
+                val soft = Color(0xFF0B0B0E)
+                val bg = if (pureOledBlack) oled else soft
+                if (OledBlack != oled) OledBlack = oled
+                if (SoftBlack != soft) SoftBlack = soft
+                if (ScaffoldBg != bg) ScaffoldBg = bg
+                if (SurfaceCard != Color(0xFF16161A)) SurfaceCard = Color(0xFF16161A)
+                if (CapsuleSurface != Color(0xFF1E1E22)) CapsuleSurface = Color(0xFF1E1E22)
+                if (InputSurface != Color(0xFF202025)) InputSurface = Color(0xFF202025)
+                if (GlassSurface != Color(0xFF17171D)) GlassSurface = Color(0xFF17171D)
+                if (GlassPopoverBg != Color(0xFF26262C)) GlassPopoverBg = Color(0xFF26262C)
+                if (SheetBg != Color(0xFF0E0E13)) SheetBg = Color(0xFF0E0E13)
+                if (DrawerBg != Color(0xFF131317)) DrawerBg = Color(0xFF131317)
+                if (DrawerActiveRow != Color(0xFF2B2B31)) DrawerActiveRow = Color(0xFF2B2B31)
+                if (UserBubble != Color(0xFF232328)) UserBubble = Color(0xFF232328)
+                if (CodeBlockBg != Color(0xFF101014)) CodeBlockBg = Color(0xFF101014)
+                if (CodeHeaderBg != Color(0xFF181820)) CodeHeaderBg = Color(0xFF181820)
+                if (BorderSubtle != Color(0xFF2C2C32)) BorderSubtle = Color(0xFF2C2C32)
+                if (DividerSubtle != Color(0xFF24242A)) DividerSubtle = Color(0xFF24242A)
+                if (TextPrimary != Color(0xFFF5F5F7)) TextPrimary = Color(0xFFF5F5F7)
+                if (TextSecondary != Color(0xFF8E8E93)) TextSecondary = Color(0xFF8E8E93)
+            } else {
+                val lightBg = Color(0xFFF6F6FA)
+                val lightSoft = Color(0xFFFDFDFF)
+                if (OledBlack != lightBg) OledBlack = lightBg
+                if (SoftBlack != lightSoft) SoftBlack = lightSoft
+                if (ScaffoldBg != lightBg) ScaffoldBg = lightBg
+                if (SurfaceCard != Color(0xFFFFFFFF)) SurfaceCard = Color(0xFFFFFFFF)
+                if (CapsuleSurface != Color(0xFFECECF2)) CapsuleSurface = Color(0xFFECECF2)
+                if (InputSurface != Color(0xFFFFFFFF)) InputSurface = Color(0xFFFFFFFF)
+                if (GlassSurface != Color(0xFFFEFEFF)) GlassSurface = Color(0xFFFEFEFF)
+                if (GlassPopoverBg != Color(0xFFFFFFFF)) GlassPopoverBg = Color(0xFFFFFFFF)
+                if (SheetBg != Color(0xFFF7F7FB)) SheetBg = Color(0xFFF7F7FB)
+                if (DrawerBg != Color(0xFFF3F3F8)) DrawerBg = Color(0xFFF3F3F8)
+                if (DrawerActiveRow != Color(0xFFE3E3EC)) DrawerActiveRow = Color(0xFFE3E3EC)
+                if (UserBubble != Color(0xFFE8E8F0)) UserBubble = Color(0xFFE8E8F0)
+                if (CodeBlockBg != Color(0xFF14141A)) CodeBlockBg = Color(0xFF14141A)
+                if (CodeHeaderBg != Color(0xFF1E1E27)) CodeHeaderBg = Color(0xFF1E1E27)
+                if (BorderSubtle != Color(0xFFDCDCE6)) BorderSubtle = Color(0xFFDCDCE6)
+                if (DividerSubtle != Color(0xFFE6E6EF)) DividerSubtle = Color(0xFFE6E6EF)
+                if (TextPrimary != Color(0xFF111116)) TextPrimary = Color(0xFF111116)
+                if (TextSecondary != Color(0xFF63636D)) TextSecondary = Color(0xFF63636D)
+            }
         }
     }
 }

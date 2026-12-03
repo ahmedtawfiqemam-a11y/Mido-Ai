@@ -185,7 +185,7 @@ fun FloatingInputBar(
                 .fillMaxWidth()
                 .animateContentSize(
                     animationSpec = spring(
-                        dampingRatio = 0.86f,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMediumLow
                     )
                 )
@@ -386,53 +386,54 @@ fun FloatingInputBar(
                         )
                     }
 
-                    // [1] Input Field (single node preserved continuously)
-                    BasicTextField(
-                        state = textFieldState,
-                        textStyle = LocalTextStyle.current.copy(
-                            color = MidoColors.TextPrimary,
-                            fontSize = 14.5.sp,
-                            lineHeight = 21.5.sp,
-                            textDirection = TextDirection.Content
-                        ),
-                        cursorBrush = SolidColor(accent),
-                        lineLimits = if (isExpanded) {
-                            TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6)
-                        } else {
-                            TextFieldLineLimits.SingleLine
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Default
-                        ),
-                        onKeyboardAction = { performDefaultAction -> performDefaultAction() },
-                        decorator = { innerTextField ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 32.dp, max = 132.dp)
-                                    .padding(horizontal = 6.dp, vertical = if (isExpanded) 4.dp else 2.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                if (textFieldState.text.isEmpty()) {
-                                    Text(
-                                        text = strings.askPlaceholder,
-                                        color = MidoColors.TextSecondary,
-                                        fontSize = 14.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                    // [1] Input Field (wrapped in Box to guarantee 1 measurable node continuously)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        BasicTextField(
+                            state = textFieldState,
+                            textStyle = LocalTextStyle.current.copy(
+                                color = MidoColors.TextPrimary,
+                                fontSize = 14.5.sp,
+                                lineHeight = 21.5.sp,
+                                textDirection = TextDirection.Content
+                            ),
+                            cursorBrush = SolidColor(accent),
+                            lineLimits = TextFieldLineLimits.MultiLine(
+                                minHeightInLines = 1,
+                                maxHeightInLines = if (isExpanded) 6 else 1
+                            ),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Default
+                            ),
+                            onKeyboardAction = { performDefaultAction -> performDefaultAction() },
+                            decorator = { innerTextField ->
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 32.dp, max = 132.dp)
+                                        .padding(horizontal = 6.dp, vertical = if (isExpanded) 4.dp else 2.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (textFieldState.text.isEmpty()) {
+                                        Text(
+                                            text = strings.askPlaceholder,
+                                            color = MidoColors.TextSecondary,
+                                            fontSize = 14.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    innerTextField()
                                 }
-                                innerTextField()
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onFocusChanged { isFocused = it.isFocused }
-                            .contentReceiver(receiveContentListener)
-                    )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { isFocused = it.isFocused }
+                                .contentReceiver(receiveContentListener)
+                        )
+                    }
 
-                    // [2] Morphing Action Orb (Voice / Stop / Confirm / Send / Dual Queue+Stop)
+                    // [2] Morphing Action Orb (wrapped in Box to guarantee 1 measurable node)
                     val orbMode = when {
                         isRecordingVoice -> 2
                         isStreaming && canSend -> 4
@@ -441,14 +442,15 @@ fun FloatingInputBar(
                         else -> 0
                     }
 
-                    AnimatedContent(
-                        targetState = orbMode,
-                        transitionSpec = {
-                            (fadeIn(tween(180)) + scaleIn(initialScale = 0.85f)) togetherWith
-                                (fadeOut(tween(140)) + scaleOut(targetScale = 0.85f))
-                        },
-                        label = "composerOrb"
-                    ) { state ->
+                    Box {
+                        AnimatedContent(
+                            targetState = orbMode,
+                            transitionSpec = {
+                                (fadeIn(tween(180)) + scaleIn(initialScale = 0.85f)) togetherWith
+                                    (fadeOut(tween(140)) + scaleOut(targetScale = 0.85f))
+                            },
+                            label = "composerOrb"
+                        ) { state ->
                         when (state) {
                             4 -> {
                                 Row(
@@ -601,51 +603,86 @@ fun FloatingInputBar(
                             }
                         }
                     }
+                    }
                 }
             ) { measurables, constraints ->
-                val attachMeas = measurables[0]
-                val textMeas = measurables[1]
-                val actionMeas = measurables[2]
-
-                val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-                val attachPlaceable = attachMeas.measure(childConstraints)
-                val actionPlaceable = actionMeas.measure(childConstraints)
-
-                if (!isExpanded) {
-                    val gapPx = 8.dp.roundToPx()
-                    val textMaxW = (constraints.maxWidth - attachPlaceable.width - actionPlaceable.width - gapPx * 2)
-                        .coerceAtLeast(64)
-                    val textPlaceable = textMeas.measure(
-                        Constraints(minWidth = textMaxW, maxWidth = textMaxW, minHeight = 0, maxHeight = constraints.maxHeight)
-                    )
-                    val totalHeight = maxOf(attachPlaceable.height, actionPlaceable.height, textPlaceable.height)
-                    layout(constraints.maxWidth, totalHeight) {
-                        attachPlaceable.placeRelative(0, (totalHeight - attachPlaceable.height) / 2)
-                        textPlaceable.placeRelative(attachPlaceable.width + gapPx, (totalHeight - textPlaceable.height) / 2)
-                        actionPlaceable.placeRelative(constraints.maxWidth - actionPlaceable.width, (totalHeight - actionPlaceable.height) / 2)
+                if (measurables.size < 3) {
+                    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                    val placeables = measurables.map { it.measure(loose) }
+                    val w = if (constraints.hasBoundedWidth) constraints.maxWidth else (placeables.maxOfOrNull { it.width } ?: 0)
+                    val h = placeables.sumOf { it.height }
+                    layout(w, h) {
+                        var y = 0
+                        placeables.forEach { p ->
+                            p.placeRelative(0, y)
+                            y += p.height
+                        }
                     }
                 } else {
-                    val rowGapPx = 6.dp.roundToPx()
-                    val textPlaceable = textMeas.measure(
-                        Constraints(
-                            minWidth = constraints.maxWidth,
-                            maxWidth = constraints.maxWidth,
-                            minHeight = 0,
-                            maxHeight = constraints.maxHeight
-                        )
-                    )
-                    val bottomHeight = maxOf(attachPlaceable.height, actionPlaceable.height)
-                    val totalHeight = textPlaceable.height + rowGapPx + bottomHeight
-                    layout(constraints.maxWidth, totalHeight) {
-                        textPlaceable.placeRelative(0, 0)
-                        attachPlaceable.placeRelative(
-                            0,
-                            textPlaceable.height + rowGapPx + (bottomHeight - attachPlaceable.height) / 2
-                        )
-                        actionPlaceable.placeRelative(
-                            constraints.maxWidth - actionPlaceable.width,
-                            textPlaceable.height + rowGapPx + (bottomHeight - actionPlaceable.height) / 2
-                        )
+                    val attachMeas = measurables[0]
+                    val textMeas = measurables[1]
+                    val actionMeas = measurables[2]
+
+                    val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+                    val attachPlaceable = attachMeas.measure(childConstraints)
+                    val actionPlaceable = actionMeas.measure(childConstraints)
+                    val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight else Constraints.Infinity
+
+                    if (!isExpanded) {
+                        val gapPx = 8.dp.roundToPx()
+                        val textPlaceable = if (constraints.hasBoundedWidth) {
+                            val safeMaxW = constraints.maxWidth.coerceAtLeast(1)
+                            val textMaxW = (safeMaxW - attachPlaceable.width - actionPlaceable.width - gapPx * 2)
+                                .coerceIn(1, safeMaxW)
+                            textMeas.measure(
+                                Constraints(minWidth = textMaxW, maxWidth = textMaxW, minHeight = 0, maxHeight = maxH)
+                            )
+                        } else {
+                            textMeas.measure(
+                                Constraints(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = maxH)
+                            )
+                        }
+                        val totalWidth = if (constraints.hasBoundedWidth) {
+                            constraints.maxWidth
+                        } else {
+                            attachPlaceable.width + gapPx * 2 + textPlaceable.width + actionPlaceable.width
+                        }
+                        val totalHeight = maxOf(attachPlaceable.height, actionPlaceable.height, textPlaceable.height)
+                        layout(totalWidth, totalHeight) {
+                            attachPlaceable.placeRelative(0, (totalHeight - attachPlaceable.height) / 2)
+                            textPlaceable.placeRelative(attachPlaceable.width + gapPx, (totalHeight - textPlaceable.height) / 2)
+                            actionPlaceable.placeRelative((totalWidth - actionPlaceable.width).coerceAtLeast(0), (totalHeight - actionPlaceable.height) / 2)
+                        }
+                    } else {
+                        val rowGapPx = 6.dp.roundToPx()
+                        val textPlaceable = if (constraints.hasBoundedWidth) {
+                            val safeMaxW = constraints.maxWidth.coerceAtLeast(1)
+                            textMeas.measure(
+                                Constraints(minWidth = safeMaxW, maxWidth = safeMaxW, minHeight = 0, maxHeight = maxH)
+                            )
+                        } else {
+                            textMeas.measure(
+                                Constraints(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = maxH)
+                            )
+                        }
+                        val totalWidth = if (constraints.hasBoundedWidth) {
+                            constraints.maxWidth
+                        } else {
+                            maxOf(textPlaceable.width, attachPlaceable.width + actionPlaceable.width + rowGapPx)
+                        }
+                        val bottomHeight = maxOf(attachPlaceable.height, actionPlaceable.height)
+                        val totalHeight = textPlaceable.height + rowGapPx + bottomHeight
+                        layout(totalWidth, totalHeight) {
+                            textPlaceable.placeRelative(0, 0)
+                            attachPlaceable.placeRelative(
+                                0,
+                                textPlaceable.height + rowGapPx + (bottomHeight - attachPlaceable.height) / 2
+                            )
+                            actionPlaceable.placeRelative(
+                                (totalWidth - actionPlaceable.width).coerceAtLeast(0),
+                                textPlaceable.height + rowGapPx + (bottomHeight - actionPlaceable.height) / 2
+                            )
+                        }
                     }
                 }
             }
