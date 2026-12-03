@@ -339,6 +339,8 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (currentPage) {
+                SettingsPage.PROFILE -> Unit
+
                 SettingsPage.MAIN -> MainSettingsContent(
                     searchQuery = searchQuery,
                     settings = settings,
