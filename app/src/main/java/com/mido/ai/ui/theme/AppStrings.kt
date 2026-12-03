@@ -433,9 +433,9 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val deepSearchSearching = "جاري البحث العميق في الويب وتوثيق المصادر..."
 
-    override val deepSearchAutoBanner = { count -> "تم البحث التلقائي في $count مصادر حية لتوثيق الإجابة" }
+    override val deepSearchAutoBanner: (Int) -> String = { count -> "تم البحث التلقائي في $count مصادر حية لتوثيق الإجابة" }
 
-    override val memorySavedBanner = { fact -> "تم الحفظ في الذاكرة: $fact" }
+    override val memorySavedBanner: (String) -> String = { fact -> "تم الحفظ في الذاكرة: $fact" }
 
     override val preparingAttachment = "جاري تجهيز وتحليل المرفق..."
 
@@ -469,7 +469,7 @@ val ArStrings: AppStrings = object : AppStrings {
     override val toastNoClipboardImage = "لا توجد صورة منسوخة في الحافظة حالياً"
 
 
-    override val activeProvidersCount = { n -> "$n مزودين نشطين" }
+    override val activeProvidersCount: (Int) -> String = { n -> "$n مزودين نشطين" }
 
     override val searchChatsPlaceholder = "بحث في المحادثات..."
 
@@ -641,7 +641,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val searchSettingsPlaceholder = "البحث في الإعدادات..."
 
-    override val noSettingsFound = { q -> "لا توجد نتائج مطابقة لـ \"$q\"" }
+    override val noSettingsFound: (String) -> String = { q -> "لا توجد نتائج مطابقة لـ \"$q\"" }
 
     override val accountNotSignedIn = "غير مسجل"
 
@@ -694,16 +694,16 @@ val ArStrings: AppStrings = object : AppStrings {
     override val autoSendVoiceTitle = "إرسال الرسالة الصوتية فوراً"
 
 
-    override val statusEnabledCount = { n -> "مفعّل ($n)" }
+    override val statusEnabledCount: (Int) -> String = { n -> "مفعّل ($n)" }
 
-    override val statusUserKeyCount = { n -> "مفتاحك ($n)" }
+    override val statusUserKeyCount: (Int) -> String = { n -> "مفتاحك ($n)" }
 
     override val statusDisabled = "غير مفعّل"
 
 
     override val customizePluginsTitle = "المزودين المتاحين"
 
-    override val customizePluginsValue = { n -> "تم تفعيل $n" }
+    override val customizePluginsValue: (Int) -> String = { n -> "تم تفعيل $n" }
 
     override val customizeMemoryTitle = "الذاكرة الدائمة"
 
@@ -719,7 +719,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val customizeVaultTitle = "خزينة المفاتيح"
 
-    override val customizeVaultCount = { n -> "$n عناصر" }
+    override val customizeVaultCount: (Int) -> String = { n -> "$n عناصر" }
 
     override val customizeAutoUpdateTitle = "التحديث التلقائي"
 
@@ -732,13 +732,13 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val usageLimitTitle = "حد الاستخدام اليومي"
 
-    override val usageRemainingPercent = { pct -> "$pct% متبقية" }
+    override val usageRemainingPercent: (Int) -> String = { pct -> "$pct% متبقية" }
 
-    override val usageResetInfo = { date, today, total -> "يُعاد الضبط $date • ($today طلب اليوم / $total إجمالي)" }
+    override val usageResetInfo: (String, Int, Int) -> String = { date, today, total -> "يُعاد الضبط $date • ($today طلب اليوم / $total إجمالي)" }
 
     override val usageFreeProvidersHeader = "توزيع المزودين المجانيين"
 
-    override val usageFreeProvidersDesc = { n -> "يعمل التطبيق بالتبديل التلقائي الذكي بين $n مزودين مجانيين عند امتلاء الحد." }
+    override val usageFreeProvidersDesc: (Int) -> String = { n -> "يعمل التطبيق بالتبديل التلقائي الذكي بين $n مزودين مجانيين عند امتلاء الحد." }
 
     override val usageManageKeysTap = "اضغط هنا لإدارة أو إضافة مفاتيح إضافية"
 
@@ -764,19 +764,19 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val updatesWhatsNew = "ما الجديد في هذا الإصدار"
 
-    override val updatesUpToDateToast = { v -> "أنت على أحدث إصدار حالياً ($v)" }
+    override val updatesUpToDateToast: (String) -> String = { v -> "أنت على أحدث إصدار حالياً ($v)" }
 
     override val updatesAvailableTitle = "تحديث جديد متاح"
 
     override val updatesForcedTitle = "تحديث إلزامي متاح"
 
-    override val updatesNewVersion = { v -> "الإصدار الجديد: $v" }
+    override val updatesNewVersion: (String) -> String = { v -> "الإصدار الجديد: $v" }
 
-    override val updatesCurrentVersion = { v -> "إصدارك الحالي: $v" }
+    override val updatesCurrentVersion: (String) -> String = { v -> "إصدارك الحالي: $v" }
 
     override val updatesWhatsNewHeader = "ما الجديد في هذا التحديث:"
 
-    override val updatesDownloading = { pct -> "جاري تحميل التحديث... $pct%" }
+    override val updatesDownloading: (Int) -> String = { pct -> "جاري تحميل التحديث... $pct%" }
 
     override val updatesInstallPermHint = "يرجى السماح بالتثبيت من هذا المصدر لإكمال التحديث."
 
@@ -788,9 +788,9 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val updatesLaterBtn = "لاحقاً"
 
-    override val updatesDoneTitle = { v -> "تم التحديث إلى $v" }
+    override val updatesDoneTitle: (String) -> String = { v -> "تم التحديث إلى $v" }
 
-    override val updatesReleaseTitle = { v -> "مميزات الإصدار $v" }
+    override val updatesReleaseTitle: (String) -> String = { v -> "مميزات الإصدار $v" }
 
     override val updatesAwesomeBtn = "ممتاز"
 
@@ -819,7 +819,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val cloudSignOutBtn = "تسجيل الخروج"
 
-    override val cloudWelcomeToast = { name -> "أهلاً بك $name" }
+    override val cloudWelcomeToast: (String) -> String = { name -> "أهلاً بك $name" }
 
     override val cloudSignedOutToast = "تم تسجيل الخروج بنجاح"
 
@@ -912,7 +912,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val fontImportBtn = "اختيار ملف خط من الجهاز"
 
-    override val fontActivatedToast = { name -> "تم تفعيل الخط: $name" }
+    override val fontActivatedToast: (String) -> String = { name -> "تم تفعيل الخط: $name" }
 
     override val fontLoadErrorToast = "تعذر قراءة ملف الخط المحدد"
 
@@ -959,7 +959,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val bannerTranscribeFailed = "تعذر تحويل الصوت"
 
-    override val bannerModelsRefreshed = { n, prov -> "تم تحديث $n نموذج من $prov" }
+    override val bannerModelsRefreshed: (Int, String) -> String = { n, prov -> "تم تحديث $n نموذج من $prov" }
 
     override val bannerModelsRefreshFailed = "تعذر تحديث قائمة النماذج"
 
@@ -969,7 +969,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val bannerDownloadError = "تعذر تحميل ملف التحديث"
 
-    override val bannerSwitchingProvider = { prov -> "تم التبديل التلقائي إلى $prov" }
+    override val bannerSwitchingProvider: (String) -> String = { prov -> "تم التبديل التلقائي إلى $prov" }
 
     override val bannerFallbackFailed = "تعذر الحصول على رد من المزودين المتاحين حالياً"
 
@@ -998,7 +998,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val artifactFileType = "ملف"
 
-    override val artifactLinesCount = { n -> "$n سطر" }
+    override val artifactLinesCount: (Int) -> String = { n -> "$n سطر" }
 
     override val artifactSaveAction = "حفظ ومشاركة"
 
@@ -1053,7 +1053,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val completionTestSoundBtn = "تجربة الصوت"
 
-    override val completionCustomSoundPicked = { name -> "تم تفعيل النغمة: $name" }
+    override val completionCustomSoundPicked: (String) -> String = { name -> "تم تفعيل النغمة: $name" }
 
     override val completionNotifyReadyTitle = "انتهى ميدو الذكي ✨"
 
@@ -1105,7 +1105,7 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val imageEditorPinHint = "اضغط على أي مكان في الصورة لإضافة تعليق"
 
-    override val imageEditorCommentLabel = { n -> "تعليق النقطة #$n" }
+    override val imageEditorCommentLabel: (Int) -> String = { n -> "تعليق النقطة #$n" }
 
     override val imageEditorCommentPlaceholder = "اكتب سؤالك أو تعليقك على المكان ده..."
 
@@ -1113,15 +1113,15 @@ val ArStrings: AppStrings = object : AppStrings {
 
     override val imageEditorApplyBtn = "حفظ وإرفاق"
 
-    override val imageEditorPinBadgeCount = { n -> "$n منشن" }
+    override val imageEditorPinBadgeCount: (Int) -> String = { n -> "$n منشن" }
 
     override val imageEditorRatioFree = "حر"
 
     override val queueSendDesc = "تعليق للإرسال بعد الرد"
 
-    override val queueWindowTitle = { n -> "رسائل معلّقة ($n)" }
+    override val queueWindowTitle: (Int) -> String = { n -> "رسائل معلّقة ($n)" }
 
-    override val queueOpenPillLabel = { n -> "$n معلّقة · فتح" }
+    override val queueOpenPillLabel: (Int) -> String = { n -> "$n معلّقة · فتح" }
 
     override val queueHideWindowDesc = "إغلاق النافذة"
 
@@ -1183,9 +1183,9 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val deepSearchSearching = "Running deep web search & verifying sources..."
 
-    override val deepSearchAutoBanner = { count -> "Searched $count live sources to verify answer" }
+    override val deepSearchAutoBanner: (Int) -> String = { count -> "Searched $count live sources to verify answer" }
 
-    override val memorySavedBanner = { fact -> "Saved to memory: $fact" }
+    override val memorySavedBanner: (String) -> String = { fact -> "Saved to memory: $fact" }
 
     override val preparingAttachment = "Processing & analyzing attachment..."
 
@@ -1219,7 +1219,7 @@ val EnStrings: AppStrings = object : AppStrings {
     override val toastNoClipboardImage = "No copied image found in clipboard"
 
 
-    override val activeProvidersCount = { n -> "$n active providers" }
+    override val activeProvidersCount: (Int) -> String = { n -> "$n active providers" }
 
     override val searchChatsPlaceholder = "Search chats..."
 
@@ -1373,7 +1373,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val searchSettingsPlaceholder = "Search settings..."
 
-    override val noSettingsFound = { q -> "No matches for \"$q\"" }
+    override val noSettingsFound: (String) -> String = { q -> "No matches for \"$q\"" }
 
     override val accountNotSignedIn = "Not signed in"
 
@@ -1426,16 +1426,16 @@ val EnStrings: AppStrings = object : AppStrings {
     override val autoSendVoiceTitle = "Auto-Send After Voice Recording"
 
 
-    override val statusEnabledCount = { n -> "Active ($n)" }
+    override val statusEnabledCount: (Int) -> String = { n -> "Active ($n)" }
 
-    override val statusUserKeyCount = { n -> "Added ($n)" }
+    override val statusUserKeyCount: (Int) -> String = { n -> "Added ($n)" }
 
     override val statusDisabled = "Disabled"
 
 
     override val customizePluginsTitle = "Active Providers"
 
-    override val customizePluginsValue = { n -> "$n enabled" }
+    override val customizePluginsValue: (Int) -> String = { n -> "$n enabled" }
 
     override val customizeMemoryTitle = "Long-Term Memory"
 
@@ -1451,7 +1451,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val customizeVaultTitle = "API Keys Vault"
 
-    override val customizeVaultCount = { n -> "$n keys" }
+    override val customizeVaultCount: (Int) -> String = { n -> "$n keys" }
 
     override val customizeAutoUpdateTitle = "Auto Updates"
 
@@ -1464,13 +1464,13 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val usageLimitTitle = "Daily Quota"
 
-    override val usageRemainingPercent = { pct -> "$pct% remaining" }
+    override val usageRemainingPercent: (Int) -> String = { pct -> "$pct% remaining" }
 
-    override val usageResetInfo = { date, today, total -> "Resets $date • ($today today / $total total)" }
+    override val usageResetInfo: (String, Int, Int) -> String = { date, today, total -> "Resets $date • ($today today / $total total)" }
 
     override val usageFreeProvidersHeader = "Free Provider Pool"
 
-    override val usageFreeProvidersDesc = { n -> "Automatically switches across $n free active AI providers if any hits a rate limit." }
+    override val usageFreeProvidersDesc: (Int) -> String = { n -> "Automatically switches across $n free active AI providers if any hits a rate limit." }
 
     override val usageManageKeysTap = "Tap to manage or add backup API keys"
 
@@ -1496,19 +1496,19 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val updatesWhatsNew = "What's New in This Version"
 
-    override val updatesUpToDateToast = { v -> "You are on the latest version ($v)" }
+    override val updatesUpToDateToast: (String) -> String = { v -> "You are on the latest version ($v)" }
 
     override val updatesAvailableTitle = "Update Available"
 
     override val updatesForcedTitle = "Required Update Available"
 
-    override val updatesNewVersion = { v -> "New version: $v" }
+    override val updatesNewVersion: (String) -> String = { v -> "New version: $v" }
 
-    override val updatesCurrentVersion = { v -> "Current version: $v" }
+    override val updatesCurrentVersion: (String) -> String = { v -> "Current version: $v" }
 
     override val updatesWhatsNewHeader = "What's new in this update:"
 
-    override val updatesDownloading = { pct -> "Downloading update... $pct%" }
+    override val updatesDownloading: (Int) -> String = { pct -> "Downloading update... $pct%" }
 
     override val updatesInstallPermHint = "Please allow installing from this source to apply the update."
 
@@ -1520,9 +1520,9 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val updatesLaterBtn = "Later"
 
-    override val updatesDoneTitle = { v -> "Updated to $v" }
+    override val updatesDoneTitle: (String) -> String = { v -> "Updated to $v" }
 
-    override val updatesReleaseTitle = { v -> "Release $v" }
+    override val updatesReleaseTitle: (String) -> String = { v -> "Release $v" }
 
     override val updatesAwesomeBtn = "Awesome"
 
@@ -1551,7 +1551,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val cloudSignOutBtn = "Sign Out"
 
-    override val cloudWelcomeToast = { name -> "Welcome, $name" }
+    override val cloudWelcomeToast: (String) -> String = { name -> "Welcome, $name" }
 
     override val cloudSignedOutToast = "Signed out successfully"
 
@@ -1644,7 +1644,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val fontImportBtn = "Import .ttf / .otf Font File"
 
-    override val fontActivatedToast = { name -> "Activated font: $name" }
+    override val fontActivatedToast: (String) -> String = { name -> "Activated font: $name" }
 
     override val fontLoadErrorToast = "Unable to load selected font file"
 
@@ -1691,7 +1691,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val bannerTranscribeFailed = "Audio transcription failed"
 
-    override val bannerModelsRefreshed = { n, prov -> "Updated $n models for $prov" }
+    override val bannerModelsRefreshed: (Int, String) -> String = { n, prov -> "Updated $n models for $prov" }
 
     override val bannerModelsRefreshFailed = "Failed to refresh models"
 
@@ -1701,7 +1701,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val bannerDownloadError = "Failed to download update APK"
 
-    override val bannerSwitchingProvider = { prov -> "Auto-switched to $prov" }
+    override val bannerSwitchingProvider: (String) -> String = { prov -> "Auto-switched to $prov" }
 
     override val bannerFallbackFailed = "Unable to get a response from available providers right now"
 
@@ -1730,7 +1730,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val artifactFileType = "File"
 
-    override val artifactLinesCount = { n -> "$n lines" }
+    override val artifactLinesCount: (Int) -> String = { n -> "$n lines" }
 
     override val artifactSaveAction = "Save & Share"
 
@@ -1785,7 +1785,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val completionTestSoundBtn = "Test Sound"
 
-    override val completionCustomSoundPicked = { name -> "Selected tone: $name" }
+    override val completionCustomSoundPicked: (String) -> String = { name -> "Selected tone: $name" }
 
     override val completionNotifyReadyTitle = "Mido AI Finished ✨"
 
@@ -1837,7 +1837,7 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val imageEditorPinHint = "Tap anywhere on the image to place a numbered comment"
 
-    override val imageEditorCommentLabel = { n -> "Pin #$n comment" }
+    override val imageEditorCommentLabel: (Int) -> String = { n -> "Pin #$n comment" }
 
     override val imageEditorCommentPlaceholder = "Ask or note something about this spot..."
 
@@ -1845,15 +1845,15 @@ val EnStrings: AppStrings = object : AppStrings {
 
     override val imageEditorApplyBtn = "Save & Attach"
 
-    override val imageEditorPinBadgeCount = { n -> "$n pins" }
+    override val imageEditorPinBadgeCount: (Int) -> String = { n -> "$n pins" }
 
     override val imageEditorRatioFree = "Free"
 
     override val queueSendDesc = "Queue message"
 
-    override val queueWindowTitle = { n -> "Queued ($n)" }
+    override val queueWindowTitle: (Int) -> String = { n -> "Queued ($n)" }
 
-    override val queueOpenPillLabel = { n -> "$n queued · Open" }
+    override val queueOpenPillLabel: (Int) -> String = { n -> "$n queued · Open" }
 
     override val queueHideWindowDesc = "Close queue window"
 
