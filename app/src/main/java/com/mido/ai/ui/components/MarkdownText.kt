@@ -80,7 +80,7 @@ fun MarkdownText(
     val strings = LocalAppStrings.current
 
     SelectionContainer(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             blocks.forEach { block ->
                 when (block) {
                     is MdBlock.HeadingBlock -> {
@@ -95,15 +95,15 @@ fun MarkdownText(
                             text = annotated,
                             style = LocalTextStyle.current.copy(
                                 color = textColor,
-                                fontSize = 15.5.sp,
-                                lineHeight = 25.sp,
+                                fontSize = 14.sp,
+                                lineHeight = 21.5.sp,
                                 textDirection = TextDirection.Content
                             )
                         )
                     }
 
                     is MdBlock.ListItemBlock -> {
-                        val startIndent = (block.indentLevel * 14).dp
+                        val startIndent = (block.indentLevel * 12).dp
                         val annotated = remember(block.text, textColor) {
                             renderInlineText(block.text, textColor)
                         }
@@ -116,16 +116,16 @@ fun MarkdownText(
                             Text(
                                 text = block.marker,
                                 color = MidoColors.PurpleAccent,
-                                fontSize = 15.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 1.dp, end = 8.dp)
+                                modifier = Modifier.padding(top = 1.dp, end = 7.dp)
                             )
                             Text(
                                 text = annotated,
                                 style = LocalTextStyle.current.copy(
                                     color = textColor,
-                                    fontSize = 15.5.sp,
-                                    lineHeight = 24.5.sp,
+                                    fontSize = 14.sp,
+                                    lineHeight = 21.sp,
                                     textDirection = TextDirection.Content
                                 ),
                                 modifier = Modifier.weight(1f)
@@ -140,7 +140,7 @@ fun MarkdownText(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .liquidGlassSurface(
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     tintColor = Color(0xFF15151C),
                                     baseAlpha = 0.78f
                                 )
@@ -148,7 +148,7 @@ fun MarkdownText(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(3.5.dp)
+                                    .width(3.dp)
                                     .fillMaxHeight()
                                     .background(MidoColors.PurpleAccent)
                             )
@@ -156,14 +156,14 @@ fun MarkdownText(
                                 text = annotated,
                                 style = LocalTextStyle.current.copy(
                                     color = MidoColors.TextSecondary,
-                                    fontSize = 14.5.sp,
-                                    lineHeight = 22.5.sp,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 20.sp,
                                     fontStyle = FontStyle.Italic,
                                     textDirection = TextDirection.Content
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -200,10 +200,10 @@ fun MarkdownText(
 @Composable
 private fun HeadingSection(level: Int, text: String, textColor: Color) {
     val (fontSize, topPad) = when (level) {
-        1 -> 20.sp to 6.dp
-        2 -> 18.sp to 4.dp
-        3 -> 16.5.sp to 2.dp
-        else -> 15.5.sp to 1.dp
+        1 -> 16.5.sp to 4.dp
+        2 -> 15.5.sp to 3.dp
+        3 -> 14.5.sp to 2.dp
+        else -> 14.sp to 1.dp
     }
     val annotated = remember(text, textColor) { renderInlineText(text, textColor) }
 
@@ -217,14 +217,14 @@ private fun HeadingSection(level: Int, text: String, textColor: Color) {
             style = LocalTextStyle.current.copy(
                 color = textColor,
                 fontSize = fontSize,
-                lineHeight = fontSize * 1.38f,
+                lineHeight = fontSize * 1.35f,
                 fontWeight = FontWeight.Bold,
                 textDirection = TextDirection.Content
             )
         )
         if (level <= 2) {
-            Spacer(modifier = Modifier.height(4.dp))
-            HorizontalDivider(color = Color(0xFF282832), thickness = 1.dp)
+            Spacer(modifier = Modifier.height(3.dp))
+            HorizontalDivider(color = Color(0xFF282832), thickness = 0.8.dp)
         }
     }
 }
@@ -324,14 +324,14 @@ private fun TableCell(
             text = annotated,
             style = LocalTextStyle.current.copy(
                 color = textColor,
-                fontSize = if (isHeader) 13.5.sp else 13.sp,
-                lineHeight = 19.sp,
+                fontSize = if (isHeader) 12.5.sp else 12.sp,
+                lineHeight = 17.5.sp,
                 fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
                 textDirection = TextDirection.Content
             ),
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 9.dp)
+                .padding(horizontal = 10.dp, vertical = 7.dp)
         )
         if (showTrailingDivider) {
             Box(
@@ -455,13 +455,13 @@ private fun CodeCard(
             Text(
                 text = highlighted,
                 color = Color(0xFFE5E7EB),
-                fontSize = 13.sp,
-                lineHeight = 19.5.sp,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(12.dp)
+                    .padding(10.dp)
             )
         }
     }

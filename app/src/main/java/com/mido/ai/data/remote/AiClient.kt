@@ -66,8 +66,9 @@ class AiClient(private val settingsManager: SettingsManager) {
         webSearchBundle: WebSearchBundle? = null
     ): Flow<StreamEvent> = flow {
         val strings = stringsFor(settings.language)
-        val hasImage = history.any { !it.imagePath.isNullOrBlank() }
-        val candidates = buildCandidateChain(settings, hasImage)
+        val lastUserMsg = history.lastOrNull { !it.isError && it.role == "user" }
+        val hasImageInCurrentTurn = lastUserMsg != null && !lastUserMsg.imagePath.isNullOrBlank()
+        val candidates = buildCandidateChain(settings, hasImageInCurrentTurn)
 
         if (candidates.isEmpty()) {
             emit(StreamEvent.Failed(strings.bannerNoApiKeys))
@@ -425,14 +426,17 @@ class AiClient(private val settingsManager: SettingsManager) {
             .filter { !it.isError && (it.content.isNotBlank() || !it.imagePath.isNullOrBlank() || !it.attachmentText.isNullOrBlank()) }
             .takeLast(24)
 
-        val imageIndices = trimmedHistory.mapIndexedNotNull { idx, msg ->
-            if (!msg.imagePath.isNullOrBlank()) idx else null
-        }.takeLast(2).toSet()
+        val lastUserIdx = trimmedHistory.indexOfLast { it.role == "user" }
+        val currentTurnHasImage = lastUserIdx >= 0 && !trimmedHistory[lastUserIdx].imagePath.isNullOrBlank()
 
         trimmedHistory.forEachIndexed { idx, msg ->
             val role = if (msg.role == "assistant") "assistant" else "user"
             val textBody = buildString {
                 if (msg.content.isNotBlank()) append(msg.content)
+                if (!msg.imagePath.isNullOrBlank() && idx != lastUserIdx) {
+                    if (isNotEmpty()) append("\n")
+                    append("[صورة سابقة تم تحليلها في المحادثة]")
+                }
                 if (!msg.attachmentText.isNullOrBlank()) {
                     if (isNotEmpty()) append("\n\n")
                     append("[Attached File: ${msg.attachmentName ?: "file"}]\n")
@@ -441,14 +445,14 @@ class AiClient(private val settingsManager: SettingsManager) {
             }
 
             val imagePath = msg.imagePath
-            val shouldAttachImage = role == "user" && !imagePath.isNullOrBlank() && idx in imageIndices
+            val shouldAttachImage = role == "user" && currentTurnHasImage && idx == lastUserIdx && !imagePath.isNullOrBlank()
             if (shouldAttachImage && imagePath != null) {
                 val dataUrl = AttachmentHelper.encodeImageFileToDataUrl(imagePath)
                 if (dataUrl != null) {
                     val parts = JSONArray().apply {
                         put(JSONObject().apply {
                             put("type", "text")
-                            put("text", textBody.ifBlank { "Analyze this image thoroughly." })
+                            put("text", textBody.ifBlank { "حلل هذه الصورة باختصار ووضوح." })
                         })
                         put(JSONObject().apply {
                             put("type", "image_url")

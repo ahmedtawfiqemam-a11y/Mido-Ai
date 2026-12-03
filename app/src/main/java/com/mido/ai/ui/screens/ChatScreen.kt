@@ -322,8 +322,6 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                     if (messages.isEmpty()) {
                         EmptyWelcomeView(
                             welcomeText = strings.welcomeTitle,
-                            suggestions = strings.welcomeSuggestions,
-                            onSuggestionClick = { prompt -> viewModel.sendMessage(prompt) },
                             modifier = Modifier.align(Alignment.Center)
                         )
                     } else {
@@ -385,10 +383,9 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                     }
                 }
 
-                // 2026 Liquid Glass Composer Bar
+                // 2026 Clutter-Free Liquid Glass Composer Bar
                 FloatingInputBar(
                     text = inputText,
-                    agentMode = settings.agentMode,
                     pendingAttachment = pendingAttachment,
                     isProcessingAttachment = isProcessingAttachment,
                     isStreaming = isStreaming,
@@ -396,7 +393,6 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                     isRecordingVoice = isRecordingVoice,
                     isTranscribing = isTranscribing,
                     onTextChange = viewModel::updateInputText,
-                    onCycleAgentMode = viewModel::cycleAgentMode,
                     onPasteImageUri = viewModel::attachImageUri,
                     onAttachClick = { showAttachSheet = true },
                     onRemoveAttachment = viewModel::clearAttachment,
@@ -633,16 +629,13 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
 @Composable
 private fun EmptyWelcomeView(
     welcomeText: String,
-    suggestions: List<String>,
-    onSuggestionClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = welcomeText,
@@ -651,43 +644,6 @@ private fun EmptyWelcomeView(
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            suggestions.chunked(2).forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    rowItems.forEach { suggestion ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .liquidGlassSurface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    tintColor = Color(0xFF15151C),
-                                    baseAlpha = 0.72f
-                                )
-                                .liquidGlassClickable(RoundedCornerShape(18.dp)) {
-                                    onSuggestionClick(suggestion)
-                                }
-                                .padding(horizontal = 11.dp, vertical = 13.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = suggestion,
-                                color = MidoColors.TextSecondary,
-                                fontSize = 12.5.sp,
-                                lineHeight = 18.sp,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

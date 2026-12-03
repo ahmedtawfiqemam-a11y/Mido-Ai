@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -69,7 +68,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.mido.ai.data.local.AiAgentMode
 import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
 import com.mido.ai.ui.theme.liquidGlassClickable
@@ -81,7 +79,6 @@ import java.io.File
 @Composable
 fun FloatingInputBar(
     text: String,
-    agentMode: AiAgentMode,
     pendingAttachment: PendingAttachment?,
     isProcessingAttachment: Boolean,
     isStreaming: Boolean,
@@ -89,7 +86,6 @@ fun FloatingInputBar(
     isRecordingVoice: Boolean,
     isTranscribing: Boolean,
     onTextChange: (String) -> Unit,
-    onCycleAgentMode: () -> Unit,
     onPasteImageUri: (Uri) -> Unit,
     onAttachClick: () -> Unit,
     onRemoveAttachment: () -> Unit,
@@ -161,16 +157,12 @@ fun FloatingInputBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .liquidGlassSurface(
-                    shape = RoundedCornerShape(30.dp),
+                    shape = RoundedCornerShape(28.dp),
                     tintColor = Color(0xFF17171D),
-                    accentColor = if (isSearchingWeb || agentMode != AiAgentMode.SMART) {
-                        MidoColors.PurpleAccent
-                    } else {
-                        Color.White.copy(alpha = 0.25f)
-                    },
-                    baseAlpha = 0.78f
+                    accentColor = if (isSearchingWeb) MidoColors.PurpleAccent else Color.White.copy(alpha = 0.25f),
+                    baseAlpha = 0.80f
                 )
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 12.dp, vertical = 9.dp)
         ) {
             // Attachment Preview / Status Strip
             if (isProcessingAttachment) {
@@ -302,13 +294,13 @@ fun FloatingInputBar(
                 }
             }
 
-            // Clean Text Input with fixed decorator so RTL/LTR cursor never clips placeholder
+            // Clean Text Input with fixed decorator
             BasicTextField(
                 state = textFieldState,
                 textStyle = LocalTextStyle.current.copy(
                     color = MidoColors.TextPrimary,
-                    fontSize = 15.5.sp,
-                    lineHeight = 23.sp,
+                    fontSize = 14.5.sp,
+                    lineHeight = 21.5.sp,
                     textDirection = TextDirection.Content
                 ),
                 cursorBrush = SolidColor(MidoColors.PurpleAccent),
@@ -327,7 +319,7 @@ fun FloatingInputBar(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 32.dp, max = 136.dp)
+                            .heightIn(min = 30.dp, max = 132.dp)
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
@@ -335,7 +327,7 @@ fun FloatingInputBar(
                             Text(
                                 text = strings.askPlaceholder,
                                 color = MidoColors.TextSecondary,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -348,14 +340,13 @@ fun FloatingInputBar(
                     .contentReceiver(receiveContentListener)
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // 2026 Liquid Glass Bottom Action Bar
+            // Clutter-free Bottom Action Row: ONLY '+' Glass Attach Orb & Morphing Voice/Send Orb
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Attach Glass Pill Button
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -377,56 +368,8 @@ fun FloatingInputBar(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // Agent / Deep Search Toggle Glass Pill (Smart -> Deep Search -> Deep Analysis)
-                val modeActive = agentMode != AiAgentMode.SMART
-                val modeLabel = when (agentMode) {
-                    AiAgentMode.SMART -> strings.deepSearchChip
-                    AiAgentMode.DEEP_SEARCH -> strings.modeDeepSearch
-                    AiAgentMode.DEEP_ANALYSIS -> strings.modeDeepThink
-                }
-                Row(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .liquidGlassSurface(
-                            shape = CircleShape,
-                            tintColor = Color(0xFF21212B),
-                            selected = modeActive,
-                            baseAlpha = 0.74f
-                        )
-                        .liquidGlassClickable(
-                            shape = CircleShape,
-                            enabled = !isStreaming,
-                            onClick = onCycleAgentMode
-                        )
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (agentMode == AiAgentMode.DEEP_ANALYSIS) {
-                        MidoSparkAnalyzeIcon(
-                            tint = MidoColors.PurpleAccent,
-                            iconSize = 16.dp
-                        )
-                    } else {
-                        MidoGlobeSearchIcon(
-                            tint = if (modeActive) MidoColors.PurpleAccent else MidoColors.TextSecondary,
-                            iconSize = 16.dp
-                        )
-                    }
-                    Text(
-                        text = modeLabel,
-                        color = if (modeActive) Color.White else MidoColors.TextSecondary,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (modeActive) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1
-                    )
-                }
-
                 Spacer(modifier = Modifier.weight(1f))
 
-                // 2026 Morphing Primary Orb: Voice Waveform -> Luminous Send / Stop
                 val orbMode = when {
                     isStreaming -> 1
                     isRecordingVoice -> 2
@@ -444,10 +387,9 @@ fun FloatingInputBar(
                 ) { state ->
                     when (state) {
                         1 -> {
-                            // Streaming: Stop Glass Orb
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(38.dp)
                                     .liquidGlassSurface(
                                         shape = CircleShape,
                                         tintColor = Color(0xFF3A1A26),
@@ -465,16 +407,15 @@ fun FloatingInputBar(
                                     imageVector = Icons.Rounded.Stop,
                                     contentDescription = strings.stopDesc,
                                     tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
 
                         2 -> {
-                            // Recording active: Finish / Confirm check orb
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(38.dp)
                                     .liquidGlassSurface(
                                         shape = CircleShape,
                                         tintColor = Color(0xFF2B1C45),
@@ -491,16 +432,15 @@ fun FloatingInputBar(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = strings.voiceRecordDesc,
                                     tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
 
                         3 -> {
-                            // Ready to send: Luminous 2026 Liquid Glass Send Capsule
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(38.dp)
                                     .background(
                                         brush = Brush.linearGradient(
                                             listOf(Color(0xFFC084FC), MidoColors.PurpleAccent, Color(0xFF7E22CE))
@@ -516,16 +456,15 @@ fun FloatingInputBar(
                             ) {
                                 MidoSendAeroIcon(
                                     tint = Color.White,
-                                    iconSize = 19.dp
+                                    iconSize = 18.dp
                                 )
                             }
                         }
 
                         else -> {
-                            // Idle empty state: Sleek 2026 Voice Waveform Orb
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(38.dp)
                                     .liquidGlassSurface(
                                         shape = CircleShape,
                                         tintColor = Color(0xFF282834),
@@ -540,7 +479,7 @@ fun FloatingInputBar(
                             ) {
                                 MidoVoiceWaveIcon(
                                     tint = Color.White,
-                                    iconSize = 20.dp
+                                    iconSize = 19.dp
                                 )
                             }
                         }

@@ -3,6 +3,7 @@ package com.mido.ai.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,14 +16,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,12 +32,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
 import com.mido.ai.ui.theme.liquidGlassClickable
@@ -63,6 +64,7 @@ fun TopCapsuleBar(
 ) {
     val strings = LocalAppStrings.current
     val appLayoutDir = LocalLayoutDirection.current
+    val density = LocalDensity.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -134,7 +136,7 @@ fun TopCapsuleBar(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Right: Combined New Chat (Chat Bubble + '+') + More Liquid Glass Capsule
+            // Right: Combined New Chat + More Liquid Glass Capsule & Custom Rounded Liquid Glass Popover
             Box {
                 Box(
                     modifier = Modifier
@@ -162,7 +164,7 @@ fun TopCapsuleBar(
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
-                                .liquidGlassClickable(CircleShape) { menuExpanded = true },
+                                .liquidGlassClickable(CircleShape) { menuExpanded = !menuExpanded },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -175,57 +177,114 @@ fun TopCapsuleBar(
                     }
                 }
 
-                CompositionLocalProvider(LocalLayoutDirection provides appLayoutDir) {
-                    DropdownMenu(
-                        expanded = menuExpanded,
+                if (menuExpanded) {
+                    val yOffsetPx = with(density) { 52.dp.roundToPx() }
+                    Popup(
+                        alignment = Alignment.TopEnd,
+                        offset = IntOffset(0, yOffsetPx),
                         onDismissRequest = { menuExpanded = false },
-                        modifier = Modifier.background(Color(0xFF19191F))
+                        properties = PopupProperties(focusable = true)
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(strings.menuSettingsKeys, color = MidoColors.TextPrimary) },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Settings, null, tint = MidoColors.TextPrimary)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onOpenSettings()
+                        CompositionLocalProvider(LocalLayoutDirection provides appLayoutDir) {
+                            Column(
+                                modifier = Modifier
+                                    .width(206.dp)
+                                    .liquidGlassSurface(
+                                        shape = RoundedCornerShape(22.dp),
+                                        tintColor = Color(0xFF15151E),
+                                        baseAlpha = 0.94f
+                                    )
+                                    .padding(vertical = 6.dp)
+                            ) {
+                                GlassMenuRow(
+                                    label = strings.menuSettingsKeys,
+                                    icon = { MidoGearIcon(tint = MidoColors.TextPrimary, iconSize = 18.dp) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onOpenSettings()
+                                    }
+                                )
+                                if (hasMessages) {
+                                    MenuGlassDivider()
+                                    GlassMenuRow(
+                                        label = strings.menuExportChat,
+                                        icon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Share,
+                                                contentDescription = null,
+                                                tint = MidoColors.TextPrimary,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onExportChat()
+                                        }
+                                    )
+                                    MenuGlassDivider()
+                                    GlassMenuRow(
+                                        label = strings.menuNewChat,
+                                        icon = {
+                                            MidoNewChatIcon(
+                                                tint = MidoColors.PurpleAccent,
+                                                iconSize = 18.dp
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onClearChat()
+                                        }
+                                    )
+                                }
+                                MenuGlassDivider()
+                                GlassMenuRow(
+                                    label = strings.menuAboutApp,
+                                    icon = { MidoInfoCircleIcon(tint = MidoColors.PurpleAccent, iconSize = 18.dp) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onOpenAbout()
+                                    }
+                                )
                             }
-                        )
-                        if (hasMessages) {
-                            DropdownMenuItem(
-                                text = { Text(strings.menuExportChat, color = MidoColors.TextPrimary) },
-                                leadingIcon = {
-                                    Icon(Icons.Outlined.Share, null, tint = MidoColors.TextPrimary)
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    onExportChat()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(strings.menuNewChat, color = MidoColors.TextPrimary) },
-                                leadingIcon = {
-                                    Icon(Icons.Rounded.DeleteOutline, null, tint = MidoColors.ErrorRed)
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    onClearChat()
-                                }
-                            )
                         }
-                        DropdownMenuItem(
-                            text = { Text(strings.menuAboutApp, color = MidoColors.TextPrimary) },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Info, null, tint = MidoColors.PurpleAccent)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onOpenAbout()
-                            }
-                        )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun GlassMenuRow(
+    label: String,
+    icon: @Composable () -> Unit,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlassClickable(RoundedCornerShape(14.dp), onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        icon()
+        Text(
+            text = label,
+            color = MidoColors.TextPrimary,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun MenuGlassDivider() {
+    HorizontalDivider(
+        color = Color(0xFF282834),
+        thickness = 0.7.dp,
+        modifier = Modifier.padding(horizontal = 12.dp)
+    )
 }

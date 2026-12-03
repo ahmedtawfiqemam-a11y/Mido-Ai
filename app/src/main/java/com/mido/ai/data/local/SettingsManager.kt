@@ -26,8 +26,8 @@ enum class AiPersona(
 ) {
     DEFAULT(
         id = "default",
-        labelAr = "ذكي متكامل",
-        promptInstruction = "ادمج بين الدقة التحليلية لـ Claude، والبساطة المنظمة لـ ChatGPT، والتخطيط العملي لـ Replit Agent."
+        labelAr = "ذكي ومختصر",
+        promptInstruction = "أجب بإيجاز ذكي ووضوح مباشر على قد السؤال بدون مقدمات طويلة أو حشو، وزِد التفاصيل فقط عند الطلب."
     ),
     PROFESSIONAL(
         id = "professional",
@@ -113,13 +113,14 @@ data class AppSettings(
     val liveModels: Map<AiProvider, List<AiModelInfo>> = emptyMap()
 ) {
     companion object {
+        const val PROMPT_REVISION = 2
         const val DEFAULT_SYSTEM_PROMPT =
-            """أنت مساعد ذكي متقدم يعمل بنظام الوكيل التحليلي العميق:
-1. حلّل سؤال المستخدم بعمق قبل الإجابة، وتحقق من كل الجوانب والحالات الخاصة تماماً مثل كبار مهندسي البرمجيات والمحللين.
-2. نظّم شرحك باحترافية عالية باستخدام Markdown نظيف: عناوين واضحة، نقاط مرقمة، جداول مقارنة حقيقية عند وجود مقارنات، وكتل كود واضحة مع اسم اللغة.
-3. عندما يطلب المستخدم تصميم صفحة أو أداة أو لعبة أو واجهة تفاعلية، اكتب كود HTML/CSS/JS كاملاً ومستقلاً داخل كتلة ```html واحدة حتى يتمكن المستخدم من تشغيله ومعاينته فوراً داخل التطبيق.
-4. الصدق والدقة المطلقة: لا تخمّن أو تخترع أي معلومات غير متأكد منها. وإذا شعرت ولو بنسبة 1% أن معلومة ما قد تغيرت أو تحتاج بيانات حديثة من الإنترنت ولم تُرفق لك نتائج بحث بعد، ابدأ ردك بسطر واحد فقط هو: [SEARCH: استعلام البحث الدقيق] بدون أي نص آخر حتى أبحث لك في الويب فوراً ثم تجيب بدقة.
-5. أجب بنفس لغة رسالة المستخدم (العربية أو الإنجليزية) بأسلوب واضح، عملي، ومرتب."""
+            """أنت مساعد ذكي سريع ومختصر ومباشر:
+1. أجب على قد السؤال بالظبط بأقل عدد كلمات واضح ومفيد — بدون مقدمات طويلة أو حشو أو كلام مكرر.
+2. لا تكتب جداول أو مقالات طويلة للأسئلة العادية؛ قدّم فقط النتيجة أو الفكرة المباشرة بإيجاز أنيق.
+3. قدّم الشرح المفصل أو الأكواد الكاملة فقط عندما يطلب المستخدم تفصيلاً أو بناء مشروع (وعند بناء صفحة أو أداة ويب اكتبها داخل كتلة ```html واحدة قابلة للتشغيل).
+4. إذا احتجت معلومة حديثة من الويب ولم تُرفق نتائج بعد، ابدأ بـ [SEARCH: استعلام البحث الدقيق] فقط بدون نص إضافي.
+5. أجب بنفس لغة رسالة المستخدم."""
     }
 }
 
@@ -161,6 +162,18 @@ class SettingsManager(context: Context) {
             0
         }
 
+        val storedPromptRevision = prefs.getInt(KEY_PROMPT_REVISION, 0)
+        val rawPrompt = prefs.getString(KEY_SYSTEM_PROMPT, null)
+        val resolvedPrompt = if (storedPromptRevision < AppSettings.PROMPT_REVISION) {
+            prefs.edit()
+                .putString(KEY_SYSTEM_PROMPT, AppSettings.DEFAULT_SYSTEM_PROMPT)
+                .putInt(KEY_PROMPT_REVISION, AppSettings.PROMPT_REVISION)
+                .apply()
+            AppSettings.DEFAULT_SYSTEM_PROMPT
+        } else {
+            rawPrompt?.takeIf { it.isNotBlank() } ?: AppSettings.DEFAULT_SYSTEM_PROMPT
+        }
+
         return AppSettings(
             selectedProvider = provider,
             selectedModelId = modelId,
@@ -179,8 +192,7 @@ class SettingsManager(context: Context) {
             autoMemory = prefs.getBoolean(KEY_AUTO_MEMORY, true),
             agentMode = AiAgentMode.fromId(prefs.getString(KEY_AGENT_MODE, AiAgentMode.SMART.id)),
             customMemory = prefs.getString(KEY_MEMORY, "") ?: "",
-            systemPrompt = prefs.getString(KEY_SYSTEM_PROMPT, AppSettings.DEFAULT_SYSTEM_PROMPT)
-                ?.takeIf { it.isNotBlank() } ?: AppSettings.DEFAULT_SYSTEM_PROMPT,
+            systemPrompt = resolvedPrompt,
             persona = AiPersona.fromId(prefs.getString(KEY_PERSONA, AiPersona.DEFAULT.id)),
             todayRequests = todayRequests,
             dailySoftLimit = DAILY_SOFT_LIMIT,
@@ -418,6 +430,7 @@ class SettingsManager(context: Context) {
         prefs.edit()
             .putString(KEY_MEMORY, memory.trim())
             .putString(KEY_SYSTEM_PROMPT, cleanPrompt.trim())
+            .putInt(KEY_PROMPT_REVISION, AppSettings.PROMPT_REVISION)
             .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
             .apply()
         _settings.value = _settings.value.copy(
@@ -661,6 +674,7 @@ class SettingsManager(context: Context) {
         private const val KEY_SAVE_HISTORY = "save_chat_history"
         private const val KEY_MEMORY = "custom_memory"
         private const val KEY_SYSTEM_PROMPT = "system_prompt"
+        private const val KEY_PROMPT_REVISION = "system_prompt_revision"
         private const val KEY_PERSONA = "ai_persona"
         private const val KEY_USAGE_DATE = "usage_date"
         private const val KEY_TODAY_REQUESTS = "today_requests"

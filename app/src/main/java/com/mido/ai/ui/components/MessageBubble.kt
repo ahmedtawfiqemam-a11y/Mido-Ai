@@ -138,8 +138,8 @@ private fun UserMessageItem(message: MessageEntity, modifier: Modifier = Modifie
                         text = message.content,
                         style = LocalTextStyle.current.copy(
                             color = MidoColors.TextPrimary,
-                            fontSize = 15.5.sp,
-                            lineHeight = 24.sp,
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
                             textDirection = TextDirection.Content
                         )
                     )

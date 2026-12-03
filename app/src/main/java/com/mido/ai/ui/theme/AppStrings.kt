@@ -424,7 +424,9 @@ val ArStrings = AppStrings(
     arabicModelNames = mapOf(
         "openai/gpt-oss-120b" to "النموذج الذكي ١٢٠ مليار",
         "groq/compound" to "باحث جروك السريع للويب",
-        "qwen/qwen3.8-27b" to "كوين ٣.٨ للصور والذكاء",
+        "meta-llama/llama-4-scout-17b-16e-instruct" to "لاما ٤ سكاوت للصور",
+        "meta-llama/llama-4-maverick-17b-128e-instruct" to "لاما ٤ مافريك للصور",
+        "qwen/qwen3.8-27b" to "كوين ٣.٨ الذكي",
         "openai/gpt-oss-20b" to "النموذج السريع ٢٠ مليار",
         "llama-3.3-70b-versatile" to "لاما ٣.٣ المتوازن ٧٠ مليار",
         "openrouter/free" to "الموجّه المجاني التلقائي",

@@ -18,7 +18,7 @@ enum class AiProvider(
         displayNameAr = "جروك السريع",
         baseUrl = "https://api.groq.com/openai/v1",
         defaultModel = "openai/gpt-oss-120b",
-        visionModel = "qwen/qwen3.8-27b",
+        visionModel = "meta-llama/llama-4-scout-17b-16e-instruct",
         subtitleAr = "سرعة فائقة + دعم الصوت الذكي + نماذج متعددة"
     ),
     OPENROUTER(
@@ -108,12 +108,20 @@ object DefaultModelCatalog {
                 badge = "بحث ويب"
             ),
             AiModelInfo(
-                id = "qwen/qwen3.8-27b",
-                label = "Qwen 3.8 27B",
+                id = "meta-llama/llama-4-scout-17b-16e-instruct",
+                label = "Llama 4 Scout (Vision)",
                 provider = AiProvider.GROQ,
                 supportsVision = true,
-                supportsReasoningEffort = true,
+                supportsReasoningEffort = false,
                 badge = "صور + ذكاء"
+            ),
+            AiModelInfo(
+                id = "meta-llama/llama-4-maverick-17b-128e-instruct",
+                label = "Llama 4 Maverick (Vision)",
+                provider = AiProvider.GROQ,
+                supportsVision = true,
+                supportsReasoningEffort = false,
+                badge = "صور"
             ),
             AiModelInfo(
                 id = "openai/gpt-oss-20b",
@@ -240,8 +248,10 @@ object DefaultModelCatalog {
         return provider == AiProvider.GEMINI ||
             lower.contains("vision") ||
             lower.contains("vl") ||
+            lower.contains("llama-4") ||
+            lower.contains("scout") ||
+            lower.contains("maverick") ||
             lower.contains("gemma-4") ||
-            lower.contains("qwen3.8") ||
             lower == "openrouter/free"
     }
 
