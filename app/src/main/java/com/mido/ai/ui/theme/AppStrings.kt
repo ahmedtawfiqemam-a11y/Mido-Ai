@@ -15,693 +15,366 @@ enum class AppLanguage(val id: String, val nativeName: String, val isRtl: Boolea
 interface AppStrings {
 
     val appDisplayName: String
-
     val welcomeTitle: String
-
     val welcomeSuggestions: List<String>
-
     val askPlaceholder: String
-
     val menuDesc: String
-
     val newChatDesc: String
-
     val moreDesc: String
-
     val closeDesc: String
-
     val sendDesc: String
-
     val stopDesc: String
-
     val voiceRecordDesc: String
-
     val attachDesc: String
-
 
     // Top Menu
     val menuSettingsKeys: String
-
     val menuExportChat: String
-
     val menuNewChat: String
-
     val menuAboutApp: String
-
     val toastNoMessagesExport: String
-
     val exportTitle: String
-
 
     // Composer & Search & Agent Modes
     val modeSmart: String
-
     val modeDeepThink: String
-
     val modeDeepSearch: String
-
     val deepSearchChip: String
-
     val deepSearchSearching: String
-
     val deepSearchAutoBanner: (Int) -> String
-
     val memorySavedBanner: (String) -> String
-
     val preparingAttachment: String
-
     val recordingHint: String
-
     val transcribingHint: String
-
     val cancel: String
-
     val removeAttachmentDesc: String
-
     val micPermissionNeeded: String
-
 
     // Attachment Sheet (Liquid Glass)
     val attachSheetTitle: String
-
     val attachCamera: String
-
     val attachGallery: String
-
     val attachVideo: String
-
     val attachPasteTitle: String
-
     val attachPasteSub: String
-
     val attachAnyFileTitle: String
-
     val attachAnyFileSub: String
-
     val toastNoClipboardImage: String
-
 
     // Drawer
     val activeProvidersCount: (Int) -> String
-
     val searchChatsPlaceholder: String
-
     val actionAnalyzeImage: String
-
     val actionPromptLibrary: String
-
     val actionCustomize: String
-
     val actionModels: String
-
     val actionUsageLimits: String
-
     val actionSettings: String
-
     val noSearchMatches: String
-
     val noSavedChats: String
-
     val showAllChats: String
-
     val showLessChats: String
-
     val deleteChatDesc: String
-
     val newChatPill: String
-
     val defaultInitials: String
-
 
     // Prompt Library
     val promptLibraryTitle: String
-
-    val promptLibraryItems: List<Pair<String
- String>>
-
+    val promptLibraryItems: List<Pair<String, String>>
 
     // Model Picker Sheet (Compact Liquid Glass, no custom model input)
     val modelPickerTitle: String
-
     val refreshModels: String
-
     val thinkingLevelLabel: String
-
     val autoSwitchLabel: String
-
     val reasoningLow: String
-
     val reasoningMedium: String
-
     val reasoningHigh: String
 
-
     // Provider Localized Names & Subtitles
-    val providerNames: Map<String
- String>
-
-    val providerSubtitles: Map<String
- String>
-
-    val modelBadges: Map<String
- String>
-
-    val arabicModelNames: Map<String
- String>
-
+    val providerNames: Map<String, String>
+    val providerSubtitles: Map<String, String>
+    val modelBadges: Map<String, String>
+    val arabicModelNames: Map<String, String>
 
     // Message Bubble & Markdown & Code Runner
     val thinkingInProgress: String
-
     val modelThinkingHeader: String
-
     val writingReply: String
-
     val copy: String
-
     val copied: String
-
     val listen: String
-
     val stopListen: String
-
     val regenerate: String
-
     val runProject: String
-
     val codeGenericLabel: String
-
     val verifiedSourcesTitle: String
-
 
     // Project Runner Sandbox
     val sandboxTitle: String
-
     val sandboxMobileView: String
-
     val sandboxDesktopView: String
-
     val sandboxRefresh: String
-
     val sandboxConsole: String
-
     val sandboxOpenTermux: String
-
     val sandboxTermuxMissing: String
-
     val sandboxShareHtml: String
-
 
     // Settings Screens
     val pageMain: String
-
     val pageAccount: String
-
     val pageCustomize: String
-
     val pageUsage: String
-
     val pageGeneral: String
-
     val pageVoice: String
-
     val pageProviders: String
-
     val pageStorage: String
-
     val pageUpdates: String
 
-
     val searchSettingsPlaceholder: String
-
     val noSettingsFound: (String) -> String
-
     val accountNotSignedIn: String
-
     val languageTitle: String
-
     val currentFontIbm: String
-
     val currentFontSystem: String
-
     val currentFontCustom: String
-
     val navAccount: String
-
     val navGeneral: String
-
     val navCustomize: String
-
     val navUsage: String
-
     val navUpdates: String
-
     val navVoice: String
-
     val navSecurityKeys: String
-
     val navStorage: String
-
     val navHistoryData: String
-
 
     // General Settings
     val oledBlackTitle: String
-
     val appFontTitle: String
-
     val autoSwitchProvidersTitle: String
-
     val autoDeepSearchTitle: String
-
     val autoDeepSearchSub: String
-
     val autoMemoryTitle: String
-
     val autoMemorySub: String
-
     val hapticGlassTitle: String
-
 
     // Voice Settings
     val autoSpeakTitle: String
-
     val autoSendVoiceTitle: String
-
 
     // Providers Status
     val statusEnabledCount: (Int) -> String
-
     val statusUserKeyCount: (Int) -> String
-
     val statusDisabled: String
-
 
     // Customize Screen
     val customizePluginsTitle: String
-
     val customizePluginsValue: (Int) -> String
-
     val customizeMemoryTitle: String
-
     val customizeMemoryActive: String
-
     val customizePersonaTitle: String
-
     val customizeAgentModeTitle: String
-
     val customizeThemeOledValueOn: String
-
     val customizeThemeOledValueOff: String
-
     val customizeVaultTitle: String
-
     val customizeVaultCount: (Int) -> String
-
     val customizeAutoUpdateTitle: String
-
     val statusOn: String
-
     val statusOff: String
-
 
     // Usage Limits Screen
     val usageAgentHeader: String
-
     val usageLimitTitle: String
-
     val usageRemainingPercent: (Int) -> String
-
     val usageResetInfo: (String, Int, Int) -> String
-
     val usageFreeProvidersHeader: String
-
     val usageFreeProvidersDesc: (Int) -> String
-
     val usageManageKeysTap: String
-
 
     // Storage Screen
     val storageSaveHistory: String
-
     val storageClearAll: String
-
     val storageClearConfirmTitle: String
-
     val storageClearConfirmBody: String
-
     val storageDeleteAllBtn: String
-
 
     // Updates Screen & Dialogs
     val updatesAutoCheck: String
-
     val updatesCheckNow: String
-
     val updatesChecking: String
-
     val updatesRepoTitle: String
-
     val updatesWhatsNew: String
-
     val updatesUpToDateToast: (String) -> String
-
     val updatesAvailableTitle: String
-
     val updatesForcedTitle: String
-
     val updatesNewVersion: (String) -> String
-
     val updatesCurrentVersion: (String) -> String
-
     val updatesWhatsNewHeader: String
-
     val updatesDownloading: (Int) -> String
-
     val updatesInstallPermHint: String
-
     val updatesUpdateNowBtn: String
-
     val updatesInstallNowBtn: String
-
     val updatesAllowInstallBtn: String
-
     val updatesLaterBtn: String
-
     val updatesDoneTitle: (String) -> String
-
     val updatesReleaseTitle: (String) -> String
-
     val updatesAwesomeBtn: String
-
     val updatesDefaultNotes: String
-
 
     // Account Sync Screen
     val cloudUserDefault: String
-
     val cloudSyncing: String
-
     val cloudIdleSaved: String
-
     val cloudBackupTitle: String
-
     val cloudBackupDesc: String
-
     val cloudNotConfiguredWarn: String
-
     val cloudGoogleBtn: String
-
     val cloudEmailBtn: String
-
     val cloudSyncNowBtn: String
-
     val cloudSyncingNowBtn: String
-
     val cloudSignOutBtn: String
-
     val cloudWelcomeToast: (String) -> String
-
     val cloudSignedOutToast: String
-
 
     // Dialogs & Developer Info
     val devTitle: String
-
     val devNameLabel: String
-
     val devNameValue: String
-
     val devPhoneLabel: String
-
     val devPhoneValue: String
-
     val devTelegramLabel: String
-
     val devTelegramValue: String
-
     val devCopyPhoneBtn: String
-
     val devCallBtn: String
-
     val devOpenTelegramBtn: String
-
     val devFooterSummary: String
-
     val devCopiedPhoneToast: String
-
     val devCopiedTelegramToast: String
-
     val okBtn: String
-
     val saveBtn: String
-
     val closeBtn: String
-
 
     // Key Editor, Font, Persona, Memory, Repo, Email Dialogs
     val apiKeyBuiltInSecretBadge: String
-
     val apiKeyFieldLabel: String
-
     val apiKeyFieldHint: String
-
     val apiKeyTestBtn: String
-
     val apiKeyTesting: String
-
     val memoryDialogTitle: String
-
     val memoryFieldLabel: String
-
     val memoryFieldHint: String
-
     val systemPromptFieldLabel: String
-
     val memorySavedToast: String
-
     val personaDialogTitle: String
-
     val personaDialogDesc: String
-
-    val personaLabels: Map<String
- String>
-
+    val personaLabels: Map<String, String>
     val agentModeDialogTitle: String
-
-    val agentModeLabels: Map<String
- String>
-
-    val agentModeDescs: Map<String
- String>
-
+    val agentModeLabels: Map<String, String>
+    val agentModeDescs: Map<String, String>
     val fontDialogTitle: String
-
-    val fontStyleLabels: Map<String
- String>
-
+    val fontStyleLabels: Map<String, String>
     val fontImportBtn: String
-
     val fontActivatedToast: (String) -> String
-
     val fontLoadErrorToast: String
-
     val repoDialogTitle: String
-
     val repoFieldLabel: String
-
     val repoUpdatedToast: String
-
     val emailAuthSignInTitle: String
-
     val emailAuthSignUpTitle: String
-
     val emailAuthLoginTab: String
-
     val emailAuthCreateTab: String
-
     val emailAuthNameLabel: String
-
     val emailAuthEmailLabel: String
-
     val emailAuthPassLabel: String
-
     val emailAuthActionLogin: String
-
     val emailAuthActionCreate: String
-
     val emailAuthGenericError: String
-
 
     // ViewModel Status & Errors
     val bannerChatsCleared: String
-
     val bannerAttachImageError: String
-
     val bannerAttachFileError: String
-
     val bannerRecordingStarted: String
-
     val bannerMicStartError: String
-
     val bannerRecordingShort: String
-
     val bannerTranscribing: String
-
     val bannerTranscribeFailed: String
-
     val bannerModelsRefreshed: (Int, String) -> String
-
     val bannerModelsRefreshFailed: String
-
     val bannerRepoEmpty: String
-
     val bannerGithubError: String
-
     val bannerDownloadError: String
-
     val bannerSwitchingProvider: (String) -> String
-
     val bannerFallbackFailed: String
-
     val bannerNoApiKeys: String
-
 
     // v1.0.5 Features: Drawer Recents, Actions, Artifacts, Appearance, Accent, Notifications, Profile, Image Studio
     val drawerRecentsHeader: String
-
     val drawerViewAll: String
-
     val drawerShowLess: String
-
     val drawerDeleteAction: String
-
     val drawerExportAction: String
-
     val shareAction: String
-
     val helpfulAction: String
-
     val notHelpfulAction: String
-
     val artifactCodeType: String
-
     val artifactDocType: String
-
     val artifactFileType: String
-
     val artifactLinesCount: (Int) -> String
-
     val artifactSaveAction: String
-
     val artifactSavedToast: String
-
     val colorModeTitle: String
-
     val colorModeLight: String
-
     val colorModeDark: String
-
     val colorModeSystem: String
-
     val fontStyleRowTitle: String
-
     val accentColorTitle: String
-
-    val accentColorLabels: Map<String
- String>
-
+    val accentColorLabels: Map<String, String>
     val hapticFeedbackLabel: String
-
     val hapticFeedbackSub: String
-
     val completionSectionTitle: String
-
     val completionNotifyTitle: String
-
     val completionNotifySub: String
-
     val completionSoundTitle: String
-
-    val completionSoundLabels: Map<String
- String>
-
+    val completionSoundLabels: Map<String, String>
     val completionPickSoundBtn: String
-
     val completionTestSoundBtn: String
-
     val completionCustomSoundPicked: (String) -> String
-
     val completionNotifyReadyTitle: String
-
     val profilePageTitle: String
-
     val profileEditPhotoBtn: String
-
     val profileChoosePhotoAction: String
-
     val profileRemovePhotoAction: String
-
     val profileFullNameLabel: String
-
     val profileNicknameLabel: String
-
     val profileNicknamePlaceholder: String
-
     val profileNicknameHelper: String
-
     val profileInstructionsTitle: String
-
     val profileInstructionsPlaceholder: String
-
     val profileInstructionsHelper: String
-
     val profileDeleteAccountBtn: String
-
     val profileDeleteAccountConfirmTitle: String
-
     val profileDeleteAccountConfirmBody: String
-
     val profileSavedToast: String
-
     val profileDeletedToast: String
-
     val profilePhotoUpdatedToast: String
-
     val profilePhotoRemovedToast: String
-
     val imageViewerEditBtn: String
-
     val imageEditorPinTab: String
-
     val imageEditorCropTab: String
-
     val imageEditorRotateBtn: String
-
     val imageEditorResetCropBtn: String
-
     val imageEditorPinHint: String
-
     val imageEditorCommentLabel: (Int) -> String
-
     val imageEditorCommentPlaceholder: String
-
     val imageEditorDeletePinDesc: String
-
     val imageEditorApplyBtn: String
-
     val imageEditorPinBadgeCount: (Int) -> String
-
     val imageEditorRatioFree: String
-
     val queueSendDesc: String
-
     val queueWindowTitle: (Int) -> String
-
     val queueOpenPillLabel: (Int) -> String
-
     val queueHideWindowDesc: String
-
     val queueClearAll: String
 }
 
