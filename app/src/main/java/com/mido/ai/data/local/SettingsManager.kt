@@ -1,19 +1,25 @@
 package com.mido.ai.data.local
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Base64
 import com.mido.ai.BuildConfig
 import com.mido.ai.data.remote.AiModelInfo
 import com.mido.ai.data.remote.AiProvider
 import com.mido.ai.data.remote.DefaultModelCatalog
+import com.mido.ai.ui.theme.AppAccentColor
+import com.mido.ai.ui.theme.AppColorMode
 import com.mido.ai.ui.theme.AppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -84,17 +90,40 @@ enum class ReasoningEffort(val apiValue: String, val labelAr: String) {
     }
 }
 
+enum class CompletionSoundMode(val id: String) {
+    ALTERNATING("alternating"),
+    MARIMBA("marimba"),
+    VELVET("velvet"),
+    CUSTOM("custom"),
+    OFF("off");
+
+    companion object {
+        fun fromId(id: String?): CompletionSoundMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: ALTERNATING
+    }
+}
+
 data class AppSettings(
     val selectedProvider: AiProvider = AiProvider.GROQ,
     val selectedModelId: String = AiProvider.GROQ.defaultModel,
     val reasoningEffort: ReasoningEffort = ReasoningEffort.HIGH,
     val autoFallback: Boolean = true,
+    val colorMode: AppColorMode = AppColorMode.DARK,
     val oledPureBlack: Boolean = true,
+    val accentColor: AppAccentColor = AppAccentColor.PURPLE,
     val language: AppLanguage = AppLanguage.ARABIC,
     val fontStyle: AppFontStyle = AppFontStyle.IBM_PLEX_ARABIC,
     val customFontPath: String = "",
     val customFontName: String = "",
     val hapticGlassEnabled: Boolean = true,
+    val completionNotifyEnabled: Boolean = true,
+    val completionSoundMode: CompletionSoundMode = CompletionSoundMode.ALTERNATING,
+    val customSoundPath: String = "",
+    val customSoundName: String = "",
+    val profileFullName: String = "",
+    val profileNickname: String = "",
+    val profileAvatarPath: String = "",
+    val profileAvatarCleared: Boolean = false,
     val autoSpeakReplies: Boolean = false,
     val autoSendVoice: Boolean = false,
     val saveChatHistory: Boolean = true,
@@ -145,6 +174,14 @@ class SettingsManager(context: Context) {
         if (fontStyle == AppFontStyle.CUSTOM_FILE && !customFontExists) {
             fontStyle = AppFontStyle.IBM_PLEX_ARABIC
         }
+        val customSoundPath = prefs.getString(KEY_CUSTOM_SOUND_PATH, "") ?: ""
+        val customSoundExists = customSoundPath.isNotBlank() && File(customSoundPath).isFile
+        var soundMode = CompletionSoundMode.fromId(prefs.getString(KEY_COMPLETION_SOUND_MODE, CompletionSoundMode.ALTERNATING.id))
+        if (soundMode == CompletionSoundMode.CUSTOM && !customSoundExists) {
+            soundMode = CompletionSoundMode.ALTERNATING
+        }
+        val avatarPath = prefs.getString(KEY_PROFILE_AVATAR_PATH, "") ?: ""
+        val avatarExists = avatarPath.isNotBlank() && File(avatarPath).isFile
 
         val keys = AiProvider.entries.associateWith { p ->
             crypto.getDecryptedString("api_keys_${p.id}")
@@ -179,12 +216,22 @@ class SettingsManager(context: Context) {
             selectedModelId = modelId,
             reasoningEffort = effort,
             autoFallback = prefs.getBoolean(KEY_AUTO_FALLBACK, true),
+            colorMode = AppColorMode.fromId(prefs.getString(KEY_COLOR_MODE, AppColorMode.DARK.id)),
             oledPureBlack = prefs.getBoolean(KEY_OLED_BLACK, true),
+            accentColor = AppAccentColor.fromId(prefs.getString(KEY_ACCENT_COLOR, AppAccentColor.PURPLE.id)),
             language = language,
             fontStyle = fontStyle,
             customFontPath = if (customFontExists) customFontPath else "",
             customFontName = if (customFontExists) (prefs.getString(KEY_CUSTOM_FONT_NAME, "") ?: "") else "",
             hapticGlassEnabled = prefs.getBoolean(KEY_HAPTIC_GLASS, true),
+            completionNotifyEnabled = prefs.getBoolean(KEY_COMPLETION_NOTIFY, true),
+            completionSoundMode = soundMode,
+            customSoundPath = if (customSoundExists) customSoundPath else "",
+            customSoundName = if (customSoundExists) (prefs.getString(KEY_CUSTOM_SOUND_NAME, "") ?: "") else "",
+            profileFullName = prefs.getString(KEY_PROFILE_FULL_NAME, "") ?: "",
+            profileNickname = prefs.getString(KEY_PROFILE_NICKNAME, "") ?: "",
+            profileAvatarPath = if (avatarExists) avatarPath else "",
+            profileAvatarCleared = prefs.getBoolean(KEY_PROFILE_AVATAR_CLEARED, false),
             autoSpeakReplies = prefs.getBoolean(KEY_AUTO_SPEAK, false),
             autoSendVoice = prefs.getBoolean(KEY_AUTO_SEND_VOICE, false),
             saveChatHistory = prefs.getBoolean(KEY_SAVE_HISTORY, true),
@@ -278,6 +325,214 @@ class SettingsManager(context: Context) {
             .apply()
         _settings.value = _settings.value.copy(oledPureBlack = enabled)
         onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setColorMode(mode: AppColorMode) {
+        prefs.edit()
+            .putString(KEY_COLOR_MODE, mode.id)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(colorMode = mode)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setAccentColor(accent: AppAccentColor) {
+        prefs.edit()
+            .putString(KEY_ACCENT_COLOR, accent.id)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(accentColor = accent)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setCompletionNotifyEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_COMPLETION_NOTIFY, enabled).apply()
+        _settings.value = _settings.value.copy(completionNotifyEnabled = enabled)
+    }
+
+    fun setCompletionSoundMode(mode: CompletionSoundMode) {
+        val resolved = if (mode == CompletionSoundMode.CUSTOM &&
+            (_settings.value.customSoundPath.isBlank() || !File(_settings.value.customSoundPath).isFile)
+        ) {
+            CompletionSoundMode.ALTERNATING
+        } else {
+            mode
+        }
+        prefs.edit().putString(KEY_COMPLETION_SOUND_MODE, resolved.id).apply()
+        _settings.value = _settings.value.copy(completionSoundMode = resolved)
+    }
+
+    fun consumeNextAlternatingSoundIndex(): Int {
+        val current = prefs.getInt(KEY_ALT_SOUND_CURSOR, 0)
+        prefs.edit().putInt(KEY_ALT_SOUND_CURSOR, (current + 1) % 2).apply()
+        return current
+    }
+
+    fun importCustomSoundFromUri(uri: Uri): Result<String> {
+        return runCatching {
+            val resolver = appContext.contentResolver
+            val displayName = resolveDisplayName(uri) ?: "notification_tone.mp3"
+            val ext = displayName.substringAfterLast('.', "mp3").lowercase(Locale.US)
+                .takeIf { it.length in 1..6 && it.all(Char::isLetterOrDigit) } ?: "mp3"
+            val soundsDir = File(appContext.filesDir, "sounds").apply { mkdirs() }
+            val targetFile = File(soundsDir, "custom_completion_${System.currentTimeMillis()}.$ext")
+
+            resolver.openInputStream(uri)?.use { input ->
+                targetFile.outputStream().use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val r = input.read(buffer)
+                        if (r <= 0) break
+                        total += r
+                        require(total <= MAX_CUSTOM_SOUND_BYTES) { "Audio file is too large (max 8 MB)" }
+                        output.write(buffer, 0, r)
+                    }
+                }
+            } ?: error("Unable to open selected audio file")
+
+            soundsDir.listFiles()?.forEach { f ->
+                if (f.name.startsWith("custom_completion_") && f.absolutePath != targetFile.absolutePath) {
+                    f.delete()
+                }
+            }
+
+            prefs.edit()
+                .putString(KEY_CUSTOM_SOUND_PATH, targetFile.absolutePath)
+                .putString(KEY_CUSTOM_SOUND_NAME, displayName)
+                .putString(KEY_COMPLETION_SOUND_MODE, CompletionSoundMode.CUSTOM.id)
+                .apply()
+
+            _settings.value = _settings.value.copy(
+                completionSoundMode = CompletionSoundMode.CUSTOM,
+                customSoundPath = targetFile.absolutePath,
+                customSoundName = displayName
+            )
+            displayName
+        }
+    }
+
+    fun saveProfile(
+        fullName: String,
+        nickname: String,
+        instructions: String
+    ) {
+        val cleanFull = fullName.trim().take(80)
+        val cleanNick = nickname.trim().take(48)
+        val cleanInst = instructions.trim().take(2000)
+        prefs.edit()
+            .putString(KEY_PROFILE_FULL_NAME, cleanFull)
+            .putString(KEY_PROFILE_NICKNAME, cleanNick)
+            .putString(KEY_MEMORY, cleanInst)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(
+            profileFullName = cleanFull,
+            profileNickname = cleanNick,
+            customMemory = cleanInst
+        )
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setProfileAvatarFromUri(uri: Uri): Result<String> {
+        return runCatching {
+            val bitmap = appContext.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: error("Unable to decode image")
+            try {
+                saveProfileAvatarBitmap(bitmap)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    fun saveProfileAvatarBitmap(source: Bitmap): String {
+        val maxSide = 360
+        val scale = minOf(maxSide.toFloat() / source.width.coerceAtLeast(1), maxSide.toFloat() / source.height.coerceAtLeast(1), 1f)
+        val w = (source.width * scale).toInt().coerceAtLeast(1)
+        val h = (source.height * scale).toInt().coerceAtLeast(1)
+        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(source, w, h, true) else source
+
+        val avatarsDir = File(appContext.filesDir, "avatars").apply { mkdirs() }
+        val targetFile = File(avatarsDir, "profile_${System.currentTimeMillis()}.jpg")
+        targetFile.outputStream().use { out ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        }
+        if (scaled !== source) scaled.recycle()
+
+        avatarsDir.listFiles()?.forEach { f ->
+            if (f.name.startsWith("profile_") && f.absolutePath != targetFile.absolutePath) {
+                f.delete()
+            }
+        }
+
+        prefs.edit()
+            .putString(KEY_PROFILE_AVATAR_PATH, targetFile.absolutePath)
+            .putBoolean(KEY_PROFILE_AVATAR_CLEARED, false)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(
+            profileAvatarPath = targetFile.absolutePath,
+            profileAvatarCleared = false
+        )
+        onSyncedSettingsChanged?.invoke()
+        return targetFile.absolutePath
+    }
+
+    fun clearProfileAvatar() {
+        File(appContext.filesDir, "avatars").listFiles()?.forEach { it.delete() }
+        prefs.edit()
+            .remove(KEY_PROFILE_AVATAR_PATH)
+            .putBoolean(KEY_PROFILE_AVATAR_CLEARED, true)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(
+            profileAvatarPath = "",
+            profileAvatarCleared = true
+        )
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun exportProfileAvatarBase64(): String {
+        val path = _settings.value.profileAvatarPath
+        if (path.isBlank()) return ""
+        val file = File(path)
+        if (!file.isFile || file.length() > 80_000L) return ""
+        return runCatching {
+            Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+        }.getOrDefault("")
+    }
+
+    fun restoreProfileAvatarFromBase64(b64: String) {
+        if (b64.isBlank()) return
+        runCatching {
+            val bytes = Base64.decode(b64, Base64.DEFAULT)
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
+            try {
+                saveProfileAvatarBitmap(bmp)
+            } finally {
+                bmp.recycle()
+            }
+        }
+    }
+
+    fun clearLocalProfileOnAccountDeletion() {
+        File(appContext.filesDir, "avatars").listFiles()?.forEach { it.delete() }
+        prefs.edit()
+            .remove(KEY_PROFILE_FULL_NAME)
+            .remove(KEY_PROFILE_NICKNAME)
+            .remove(KEY_PROFILE_AVATAR_PATH)
+            .remove(KEY_PROFILE_AVATAR_CLEARED)
+            .remove(KEY_MEMORY)
+            .apply()
+        _settings.value = _settings.value.copy(
+            profileFullName = "",
+            profileNickname = "",
+            profileAvatarPath = "",
+            profileAvatarCleared = false,
+            customMemory = ""
+        )
     }
 
     fun setFontStyle(style: AppFontStyle) {
@@ -565,12 +820,20 @@ class SettingsManager(context: Context) {
         agentModeId: String = "",
         autoDeepSearch: Boolean = true,
         autoMemory: Boolean = true,
+        colorModeId: String = "",
+        accentColorId: String = "",
+        profileFullName: String = "",
+        profileNickname: String = "",
+        profileAvatarBase64: String = "",
+        profileAvatarCleared: Boolean = false,
         cloudUpdatedAt: Long
     ) {
         val current = _settings.value
         val resolvedPersona = AiPersona.fromId(personaId)
         val resolvedLanguage = if (languageId.isNotBlank()) AppLanguage.fromId(languageId) else current.language
         val resolvedAgentMode = if (agentModeId.isNotBlank()) AiAgentMode.fromId(agentModeId) else current.agentMode
+        val resolvedColorMode = if (colorModeId.isNotBlank()) AppColorMode.fromId(colorModeId) else current.colorMode
+        val resolvedAccent = if (accentColorId.isNotBlank()) AppAccentColor.fromId(accentColorId) else current.accentColor
         val resolvedFont = AppFontStyle.fromId(fontStyleId).let { style ->
             if (style == AppFontStyle.CUSTOM_FILE && current.customFontPath.isBlank()) {
                 AppFontStyle.IBM_PLEX_ARABIC
@@ -580,6 +843,26 @@ class SettingsManager(context: Context) {
         }
         val cleanPrompt = systemPrompt.ifBlank { AppSettings.DEFAULT_SYSTEM_PROMPT }
         val cleanMem = customMemory.ifBlank { current.customMemory }
+        val cleanFull = profileFullName.ifBlank { current.profileFullName }
+        val cleanNick = profileNickname.ifBlank { current.profileNickname }
+
+        if (profileAvatarCleared) {
+            File(appContext.filesDir, "avatars").listFiles()?.forEach { it.delete() }
+        } else if (profileAvatarBase64.isNotBlank() && current.profileAvatarPath.isBlank()) {
+            runCatching {
+                val bytes = Base64.decode(profileAvatarBase64, Base64.DEFAULT)
+                val avatarsDir = File(appContext.filesDir, "avatars").apply { mkdirs() }
+                val targetFile = File(avatarsDir, "profile_cloud_${System.currentTimeMillis()}.jpg")
+                targetFile.writeBytes(bytes)
+                prefs.edit().putString(KEY_PROFILE_AVATAR_PATH, targetFile.absolutePath).apply()
+            }
+        }
+
+        val resolvedAvatarPath = if (profileAvatarCleared) {
+            ""
+        } else {
+            prefs.getString(KEY_PROFILE_AVATAR_PATH, current.profileAvatarPath) ?: current.profileAvatarPath
+        }
 
         prefs.edit()
             .putString(KEY_MEMORY, cleanMem.trim())
@@ -590,6 +873,11 @@ class SettingsManager(context: Context) {
             .putBoolean(KEY_AUTO_DEEP_SEARCH, autoDeepSearch)
             .putBoolean(KEY_AUTO_MEMORY, autoMemory)
             .putString(KEY_FONT_STYLE, resolvedFont.id)
+            .putString(KEY_COLOR_MODE, resolvedColorMode.id)
+            .putString(KEY_ACCENT_COLOR, resolvedAccent.id)
+            .putString(KEY_PROFILE_FULL_NAME, cleanFull.trim())
+            .putString(KEY_PROFILE_NICKNAME, cleanNick.trim())
+            .putBoolean(KEY_PROFILE_AVATAR_CLEARED, profileAvatarCleared)
             .putBoolean(KEY_OLED_BLACK, oledPureBlack)
             .putBoolean(KEY_AUTO_FALLBACK, autoFallback)
             .putBoolean(KEY_AUTO_SPEAK, autoSpeakReplies)
@@ -597,7 +885,7 @@ class SettingsManager(context: Context) {
             .putLong(KEY_SETTINGS_UPDATED_AT, cloudUpdatedAt)
             .apply()
 
-        _settings.value = current.copy(
+        _settings.value = _settings.value.copy(
             customMemory = cleanMem.trim(),
             systemPrompt = cleanPrompt.trim(),
             persona = resolvedPersona,
@@ -606,6 +894,12 @@ class SettingsManager(context: Context) {
             autoDeepSearch = autoDeepSearch,
             autoMemory = autoMemory,
             fontStyle = resolvedFont,
+            colorMode = resolvedColorMode,
+            accentColor = resolvedAccent,
+            profileFullName = cleanFull.trim(),
+            profileNickname = cleanNick.trim(),
+            profileAvatarPath = resolvedAvatarPath,
+            profileAvatarCleared = profileAvatarCleared,
             oledPureBlack = oledPureBlack,
             autoFallback = autoFallback,
             autoSpeakReplies = autoSpeakReplies,
@@ -659,12 +953,24 @@ class SettingsManager(context: Context) {
         private const val KEY_MODEL = "selected_model"
         private const val KEY_EFFORT = "reasoning_effort"
         private const val KEY_AUTO_FALLBACK = "auto_fallback"
+        private const val KEY_COLOR_MODE = "app_color_mode"
         private const val KEY_OLED_BLACK = "oled_pure_black"
+        private const val KEY_ACCENT_COLOR = "app_accent_color"
         private const val KEY_LANGUAGE = "app_language"
         private const val KEY_AGENT_MODE = "ai_agent_mode"
         private const val KEY_AUTO_DEEP_SEARCH = "auto_deep_search"
         private const val KEY_AUTO_MEMORY = "auto_memory"
         private const val KEY_HAPTIC_GLASS = "haptic_glass_enabled"
+        private const val KEY_COMPLETION_NOTIFY = "completion_notify_enabled"
+        private const val KEY_COMPLETION_SOUND_MODE = "completion_sound_mode"
+        private const val KEY_CUSTOM_SOUND_PATH = "custom_sound_path"
+        private const val KEY_CUSTOM_SOUND_NAME = "custom_sound_name"
+        private const val KEY_ALT_SOUND_CURSOR = "alt_sound_cursor"
+        private const val MAX_CUSTOM_SOUND_BYTES = 8L * 1024L * 1024L
+        private const val KEY_PROFILE_FULL_NAME = "profile_full_name"
+        private const val KEY_PROFILE_NICKNAME = "profile_nickname"
+        private const val KEY_PROFILE_AVATAR_PATH = "profile_avatar_path"
+        private const val KEY_PROFILE_AVATAR_CLEARED = "profile_avatar_cleared"
         private const val KEY_FONT_STYLE = "app_font_style"
         private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
         private const val KEY_CUSTOM_FONT_NAME = "custom_font_name"

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -387,8 +388,18 @@ class AiClient(private val settingsManager: SettingsManager) {
             sysBuilder.append(settings.persona.promptInstruction)
         }
 
+        if (settings.profileFullName.isNotBlank() || settings.profileNickname.isNotBlank()) {
+            sysBuilder.append("\n\n[User Identity]:")
+            if (settings.profileFullName.isNotBlank()) {
+                sysBuilder.append(" Full Name: ${settings.profileFullName}.")
+            }
+            if (settings.profileNickname.isNotBlank()) {
+                sysBuilder.append(" Preferred Nickname: ${settings.profileNickname}. Address the user warmly by their nickname when natural.")
+            }
+        }
+
         if (settings.customMemory.isNotBlank()) {
-            sysBuilder.append("\n\n[Persistent User Memory]:\n")
+            sysBuilder.append("\n\n[User Instructions & Persistent Memory]:\n")
             sysBuilder.append(settings.customMemory.trim())
         }
 
@@ -701,6 +712,81 @@ class AiClient(private val settingsManager: SettingsManager) {
         return result.map { models ->
             strings.bannerModelsRefreshed(models.size, provider.localizedName(strings))
         }
+    }
+
+    /**
+     * Generates an ultra-short 1-line summary (<= 85 chars) for completion push notifications.
+     * Falls back immediately to smart local extraction if offline or beyond the 2.2s latency cap.
+     */
+    suspend fun generateUltraShortSummary(
+        userPrompt: String,
+        reply: String,
+        settings: AppSettings
+    ): String = withContext(Dispatchers.IO) {
+        val fallback = buildExtractiveSummary(reply)
+        if (reply.length <= 130) return@withContext fallback
+
+        val groqKey = settingsManager.getEffectiveKeys(AiProvider.GROQ).firstOrNull()
+            ?: return@withContext fallback
+
+        val aiLine = withTimeoutOrNull(2200L) {
+            runCatching {
+                val langHint = if (settings.language == AppLanguage.ARABIC) "بالعربية في جملة قصيرة جداً (أقل من 10 كلمات)" else "in English in one ultra-short phrase (under 10 words)"
+                val body = JSONObject().apply {
+                    put("model", "openai/gpt-oss-20b")
+                    put("temperature", 0.2)
+                    put("max_tokens", 48)
+                    put("stream", false)
+                    put("messages", JSONArray().apply {
+                        put(JSONObject().apply {
+                            put("role", "system")
+                            put("content", "Summarize what the assistant just finished $langHint without quotes or markdown.")
+                        })
+                        put(JSONObject().apply {
+                            put("role", "user")
+                            put("content", "User: ${userPrompt.take(180)}\nAssistant: ${reply.take(800)}")
+                        })
+                    })
+                }.toString()
+
+                val req = Request.Builder()
+                    .url("${AiProvider.GROQ.baseUrl}/chat/completions")
+                    .header("Authorization", "Bearer $groqKey")
+                    .header("Content-Type", "application/json")
+                    .post(body.toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val raw = resp.body?.string().orEmpty()
+                    val json = JSONObject(raw)
+                    val choices = json.optJSONArray("choices") ?: return@use null
+                    val text = choices.optJSONObject(0)
+                        ?.optJSONObject("message")
+                        ?.optString("content", "")
+                        .orEmpty()
+                        .replace("\n", " ")
+                        .trim()
+                        .trim('"', '\'', '.', '•')
+                    text.takeIf { it.isNotBlank() }?.take(88)
+                }
+            }.getOrNull()
+        }
+        aiLine ?: fallback
+    }
+
+    private fun buildExtractiveSummary(raw: String): String {
+        val cleaned = raw
+            .replace(Regex("```[\\s\\S]*?```"), " [كود/ملف جاهز] ")
+            .replace(Regex("[#*`_>\\-|]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (cleaned.isBlank()) return "تم تجهيز الرد"
+        val firstSentence = cleaned.split('.', '؟', '!', '\n')
+            .firstOrNull { it.trim().length > 6 }
+            ?.trim()
+            ?: cleaned
+        return if (firstSentence.length <= 82) firstSentence else "${firstSentence.take(79)}..."
     }
 
     private fun extractApiError(code: Int, rawBody: String): String {

@@ -751,3 +751,151 @@ fun BadgeUpdatesCyan(modifier: Modifier = Modifier, iconSize: Dp = 26.dp) {
         drawPath(tip, color = Color.White, style = stroke)
     }
 }
+
+/** Vibrating phone outline icon matching Claude Haptic feedback UI. */
+@Composable
+fun MidoHapticPhoneIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextPrimary,
+    iconSize: Dp = 20.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.75f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(7.2f * u, 3.6f * u),
+            size = Size(9.6f * u, 16.8f * u),
+            cornerRadius = CornerRadius(2.4f * u, 2.4f * u),
+            style = stroke
+        )
+        drawLine(
+            color = tint,
+            start = Offset(10.6f * u, 6.4f * u),
+            end = Offset(13.4f * u, 6.4f * u),
+            strokeWidth = 1.6f * u,
+            cap = StrokeCap.Round
+        )
+        val leftWave = Path().apply {
+            moveTo(4.2f * u, 7.2f * u)
+            lineTo(3.2f * u, 9.6f * u)
+            lineTo(4.3f * u, 12.0f * u)
+            lineTo(3.2f * u, 14.4f * u)
+            lineTo(4.2f * u, 16.8f * u)
+        }
+        val rightWave = Path().apply {
+            moveTo(19.8f * u, 7.2f * u)
+            lineTo(20.8f * u, 9.6f * u)
+            lineTo(19.7f * u, 12.0f * u)
+            lineTo(20.8f * u, 14.4f * u)
+            lineTo(19.8f * u, 16.8f * u)
+        }
+        drawPath(leftWave, color = tint, style = stroke)
+        drawPath(rightWave, color = tint, style = stroke)
+    }
+}
+
+/** Minimal speech-bubble outline icon matching Claude Recents drawer items. */
+@Composable
+fun MidoChatOutlineBubbleIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextSecondary,
+    iconSize: Dp = 17.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.7f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val bubble = Path().apply {
+            moveTo(12f * u, 4.2f * u)
+            cubicTo(16.9f * u, 4.2f * u, 20.2f * u, 7.3f * u, 20.2f * u, 11.4f * u)
+            cubicTo(20.2f * u, 15.5f * u, 16.9f * u, 18.6f * u, 12f * u, 18.6f * u)
+            lineTo(8.5f * u, 18.6f * u)
+            lineTo(4.9f * u, 19.8f * u)
+            lineTo(5.9f * u, 16.5f * u)
+            cubicTo(4.4f * u, 15.1f * u, 3.8f * u, 13.3f * u, 3.8f * u, 11.4f * u)
+            cubicTo(3.8f * u, 7.3f * u, 7.1f * u, 4.2f * u, 12f * u, 4.2f * u)
+            close()
+        }
+        drawPath(bubble, color = tint, style = stroke)
+    }
+}
+
+/** Clean box-with-up-arrow share/save icon matching Claude action bars & artifact cards. */
+@Composable
+fun MidoShareUpIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextSecondary,
+    iconSize: Dp = 18.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.75f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val tray = Path().apply {
+            moveTo(5.0f * u, 13.5f * u)
+            lineTo(5.0f * u, 18.2f * u)
+            quadraticTo(5.0f * u, 19.8f * u, 6.6f * u, 19.8f * u)
+            lineTo(17.4f * u, 19.8f * u)
+            quadraticTo(19.0f * u, 19.8f * u, 19.0f * u, 18.2f * u)
+            lineTo(19.0f * u, 13.5f * u)
+        }
+        drawPath(tray, color = tint, style = stroke)
+        drawLine(tint, Offset(12f * u, 15.2f * u), Offset(12f * u, 4.8f * u), strokeWidth = 1.75f * u, cap = StrokeCap.Round)
+        val tip = Path().apply {
+            moveTo(8.2f * u, 8.5f * u)
+            lineTo(12f * u, 4.6f * u)
+            lineTo(15.8f * u, 8.5f * u)
+        }
+        drawPath(tip, color = tint, style = stroke)
+    }
+}
+
+/** Clean double-square copy outline icon matching Claude action row. */
+@Composable
+fun MidoCopyDualIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextSecondary,
+    iconSize: Dp = 18.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.75f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(8.5f * u, 8.5f * u),
+            size = Size(11.0f * u, 11.0f * u),
+            cornerRadius = CornerRadius(2.4f * u, 2.4f * u),
+            style = stroke
+        )
+        val backSquare = Path().apply {
+            moveTo(15.5f * u, 6.8f * u)
+            lineTo(15.5f * u, 5.8f * u)
+            quadraticTo(15.5f * u, 4.5f * u, 14.2f * u, 4.5f * u)
+            lineTo(5.8f * u, 4.5f * u)
+            quadraticTo(4.5f * u, 4.5f * u, 4.5f * u, 5.8f * u)
+            lineTo(4.5f * u, 14.2f * u)
+            quadraticTo(4.5f * u, 15.5f * u, 5.8f * u, 15.5f * u)
+            lineTo(6.8f * u, 15.5f * u)
+        }
+        drawPath(backSquare, color = tint, style = stroke)
+    }
+}
+
+/** Minimal triangle play outline icon matching Claude action row. */
+@Composable
+fun MidoPlayOutlineIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextSecondary,
+    iconSize: Dp = 18.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.75f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val tri = Path().apply {
+            moveTo(7.4f * u, 5.4f * u)
+            lineTo(18.6f * u, 12.0f * u)
+            lineTo(7.4f * u, 18.6f * u)
+            close()
+        }
+        drawPath(tri, color = tint, style = stroke)
+    }
+}

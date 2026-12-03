@@ -3,6 +3,7 @@ package com.mido.ai.ui.theme
 import android.graphics.RuntimeShader
 import android.os.Build
 import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -13,25 +14,53 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 
 /**
  * Interactive AGSL shader that bends light and creates a specular caustic ripple around
@@ -67,45 +96,90 @@ private const val LIQUID_GLASS_RIPPLE_AGSL = """
     }
 """
 
+fun performMidoHapticTick(view: View, enabled: Boolean) {
+    if (!enabled) return
+    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        HapticFeedbackConstants.KEYBOARD_TAP
+    } else {
+        HapticFeedbackConstants.VIRTUAL_KEY
+    }
+    view.performHapticFeedback(code)
+}
+
+fun performMidoHapticStreamTick(view: View, enabled: Boolean) {
+    if (!enabled) return
+    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+}
+
+fun performMidoHapticConfirm(view: View, enabled: Boolean) {
+    if (!enabled) return
+    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        HapticFeedbackConstants.CONFIRM
+    } else {
+        HapticFeedbackConstants.VIRTUAL_KEY
+    }
+    view.performHapticFeedback(code)
+}
+
 /**
- * Applies genuine 2026 Liquid Glass translucent container styling with directional specular
- * rim highlights and subtle elevated obsidian tinting.
+ * Applies genuine 2026 Liquid Glass translucent container styling with adaptive Dark/Light
+ * directional specular rim highlights and subtle elevated tinting.
  */
 fun Modifier.liquidGlassSurface(
     shape: Shape,
-    tintColor: Color = Color(0xFF1A1A20),
+    tintColor: Color = MidoColors.GlassSurface,
     highlightColor: Color = Color.White,
     accentColor: Color = MidoColors.PurpleAccent,
-    baseAlpha: Float = 0.72f,
+    baseAlpha: Float = 0.74f,
     borderWidth: Dp = 1.dp,
     selected: Boolean = false
 ): Modifier {
+    val isDark = MidoColors.IsDarkTheme
+    val resolvedTint = if (isDark) {
+        tintColor
+    } else {
+        if (tintColor.luminance() < 0.18f) MidoColors.SurfaceCard else tintColor
+    }
+    val rimHighlight = if (isDark) highlightColor else Color(0xFF1A1A22)
+
     val bgBrush = Brush.verticalGradient(
         colors = if (selected) {
             listOf(
-                accentColor.copy(alpha = 0.28f),
-                tintColor.copy(alpha = 0.84f),
-                accentColor.copy(alpha = 0.14f)
+                accentColor.copy(alpha = if (isDark) 0.26f else 0.18f),
+                resolvedTint.copy(alpha = if (isDark) 0.86f else 0.96f),
+                accentColor.copy(alpha = if (isDark) 0.14f else 0.10f)
+            )
+        } else if (isDark) {
+            listOf(
+                highlightColor.copy(alpha = 0.09f),
+                resolvedTint.copy(alpha = baseAlpha),
+                resolvedTint.copy(alpha = (baseAlpha + 0.12f).coerceAtMost(0.95f))
             )
         } else {
             listOf(
-                highlightColor.copy(alpha = 0.09f),
-                tintColor.copy(alpha = baseAlpha),
-                tintColor.copy(alpha = (baseAlpha + 0.12f).coerceAtMost(0.95f))
+                Color.White.copy(alpha = 0.96f),
+                resolvedTint.copy(alpha = (baseAlpha + 0.16f).coerceAtMost(0.98f)),
+                resolvedTint.copy(alpha = 0.94f)
             )
         }
     )
     val rimBrush = Brush.linearGradient(
         colors = if (selected) {
             listOf(
-                accentColor.copy(alpha = 0.85f),
-                highlightColor.copy(alpha = 0.32f),
-                accentColor.copy(alpha = 0.55f)
+                accentColor.copy(alpha = 0.88f),
+                rimHighlight.copy(alpha = if (isDark) 0.32f else 0.14f),
+                accentColor.copy(alpha = 0.56f)
             )
-        } else {
+        } else if (isDark) {
             listOf(
                 highlightColor.copy(alpha = 0.24f),
                 highlightColor.copy(alpha = 0.06f),
+                accentColor.copy(alpha = 0.16f)
+            )
+        } else {
+            listOf(
+                Color.Black.copy(alpha = 0.11f),
+                Color.Black.copy(alpha = 0.06f),
                 accentColor.copy(alpha = 0.18f)
             )
         }
@@ -163,18 +237,11 @@ fun Modifier.liquidGlassClickable(
                 touchOffset = down.position
                 hasTouchPoint = true
                 isPressed = true
-                if (effectiveHaptic) {
-                    val downHaptic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                        HapticFeedbackConstants.KEYBOARD_TAP
-                    } else {
-                        HapticFeedbackConstants.VIRTUAL_KEY
-                    }
-                    view.performHapticFeedback(downHaptic)
-                }
+                performMidoHapticTick(view, effectiveHaptic)
                 val up = waitForUpOrCancellation()
                 isPressed = false
-                if (up != null && effectiveHaptic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                if (up != null) {
+                    performMidoHapticConfirm(view, effectiveHaptic)
                 }
             }
         }
@@ -237,4 +304,120 @@ fun Modifier.liquidGlassClickable(
             role = role,
             onClick = onClick
         )
+}
+
+data class GlassPopoverOption<T>(
+    val value: T,
+    val label: String,
+    val dotColor: Color? = null,
+    val isDestructive: Boolean = false
+)
+
+/**
+ * Anchored Frosted Liquid Glass popover dropdown menu replacing center AlertDialogs
+ * (exact rounded frosted charcoal/light glass card with swatch dot support & checkmark).
+ */
+@Composable
+fun <T> GlassDropdownPopover(
+    expanded: Boolean,
+    options: List<GlassPopoverOption<T>>,
+    selectedValue: T?,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+    alignment: Alignment = Alignment.TopEnd,
+    offset: IntOffset = IntOffset(0, 12),
+    minWidth: Dp = 216.dp,
+    maxWidth: Dp = 264.dp
+) {
+    if (!expanded) return
+    val isDark = MidoColors.IsDarkTheme
+    val popoverTint = if (isDark) Color(0xFF28282E) else Color(0xFFFAFAFD)
+    val rimColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+
+    Popup(
+        alignment = alignment,
+        offset = offset,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .width(minWidth)
+                .shadow(elevation = 16.dp, shape = RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(popoverTint.copy(alpha = if (isDark) 0.94f else 0.98f))
+                .border(0.85.dp, rimColor, RoundedCornerShape(24.dp))
+                .heightIn(max = 440.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp, horizontal = 6.dp)
+        ) {
+            options.forEach { option ->
+                val isSelected = selectedValue != null && option.value == selectedValue
+                val textColor = when {
+                    option.isDestructive -> MidoColors.ErrorRed
+                    else -> MidoColors.TextPrimary
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .then(
+                            if (isSelected) {
+                                Modifier.background(
+                                    if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .liquidGlassClickable(RoundedCornerShape(16.dp)) {
+                            onSelect(option.value)
+                            onDismiss()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (option.dotColor != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(option.dotColor)
+                                    .border(
+                                        0.8.dp,
+                                        if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f),
+                                        CircleShape
+                                    )
+                            )
+                        }
+                        Text(
+                            text = option.label,
+                            color = textColor,
+                            fontSize = 15.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = MidoColors.TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
 }

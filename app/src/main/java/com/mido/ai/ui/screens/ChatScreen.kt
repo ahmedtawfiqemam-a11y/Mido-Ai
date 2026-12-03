@@ -9,6 +9,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,8 +30,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.CameraAlt
@@ -36,6 +41,8 @@ import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +83,7 @@ import com.mido.ai.data.remote.DefaultModelCatalog
 import com.mido.ai.ui.ChatViewModel
 import com.mido.ai.ui.components.DrawerContent
 import com.mido.ai.ui.components.FloatingInputBar
+import com.mido.ai.ui.components.ImageEditorDialog
 import com.mido.ai.ui.components.MessageBubble
 import com.mido.ai.ui.components.ModelPickerSheet
 import com.mido.ai.ui.components.ProjectPreviewDialog
@@ -85,8 +94,11 @@ import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
 import com.mido.ai.ui.theme.liquidGlassClickable
 import com.mido.ai.ui.theme.liquidGlassSurface
+import com.mido.ai.ui.theme.performMidoHapticConfirm
+import com.mido.ai.ui.theme.performMidoHapticStreamTick
 import com.mido.ai.update.UpdateState
 import com.mido.ai.util.AttachmentHelper
+import com.mido.ai.util.ImagePinComment
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -103,6 +115,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     val messages by viewModel.currentMessages.collectAsState()
     val inputText by viewModel.inputText.collectAsState()
     val pendingAttachment by viewModel.pendingAttachment.collectAsState()
+    val queuedMessages by viewModel.queuedMessages.collectAsState()
     val isProcessingAttachment by viewModel.isProcessingAttachment.collectAsState()
     val isStreaming by viewModel.isStreaming.collectAsState()
     val isSearchingWeb by viewModel.isSearchingWeb.collectAsState()
@@ -138,7 +151,21 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     var showPromptLibrarySheet by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
-    var activeSandboxProject by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var activeSandboxProject by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var imageEditorRequest by remember { mutableStateOf<Triple<String, List<ImagePinComment>, Boolean>?>(null) }
+    var isQueueWindowOpen by remember { mutableStateOf(true) }
+    val view = LocalView.current
+
+    LaunchedEffect(viewModel, view) {
+        viewModel.streamingHapticEvent.collect { isConfirm ->
+            val enabled = viewModel.settings.value.hapticGlassEnabled
+            if (isConfirm) {
+                performMidoHapticConfirm(view, enabled)
+            } else {
+                performMidoHapticStreamTick(view, enabled)
+            }
+        }
+    }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -214,7 +241,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         }
     }
 
-    val bgColor = if (settings.oledPureBlack) MidoColors.OledBlack else MidoColors.SoftBlack
+    val bgColor = MidoColors.ScaffoldBg
     val activeModelInfo = remember(settings.selectedProvider, settings.selectedModelId, settings.liveModels) {
         val list = viewModel.getModelsFor(settings.selectedProvider)
         list.firstOrNull { it.id == settings.selectedModelId }
@@ -234,6 +261,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                 currentConversationId = currentConvId,
                 searchQuery = searchQuery,
                 activeProvidersCount = viewModel.settingsManager.getTotalActiveProvidersCount(),
+                settings = settings,
                 cloudUser = cloudUser,
                 onSearchChange = viewModel::setSearchQuery,
                 onNewChat = {
@@ -248,6 +276,11 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                 onOpenSettings = {
                     scope.launch { drawerState.close() }
                     settingsInitialPage = SettingsPage.MAIN
+                    showSettings = true
+                },
+                onOpenProfile = {
+                    scope.launch { drawerState.close() }
+                    settingsInitialPage = SettingsPage.PROFILE
                     showSettings = true
                 },
                 onOpenCustomize = {
@@ -339,7 +372,12 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                                     isSpeakingThis = speakingMsgId == msg.id,
                                     onToggleSpeak = { viewModel.ttsManager.speakOrToggle(msg.id, msg.content) },
                                     onRegenerate = { viewModel.regenerateLastResponse() },
-                                    onRunCode = { lang, code -> activeSandboxProject = lang to code }
+                                    onImageClick = { imgPath ->
+                                        imageEditorRequest = Triple(imgPath, emptyList(), true)
+                                    },
+                                    onRunCode = { lang, code, title ->
+                                        activeSandboxProject = Triple(lang, code, title)
+                                    }
                                 )
                             }
                         }
@@ -354,7 +392,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                             .padding(horizontal = 16.dp, vertical = 2.dp)
                             .liquidGlassSurface(
                                 shape = RoundedCornerShape(14.dp),
-                                tintColor = Color(0xFF171720),
+                                tintColor = MidoColors.SurfaceCard,
                                 selected = isSearchingWeb
                             )
                             .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -383,6 +421,17 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                     }
                 }
 
+                // Collapsible Floating Pending Queue Tray (open/close toggle keeps UI pure & calm)
+                if (queuedMessages.isNotEmpty()) {
+                    QueuedMessagesDock(
+                        queued = queuedMessages,
+                        isWindowOpen = isQueueWindowOpen,
+                        onToggleOpen = { isQueueWindowOpen = !isQueueWindowOpen },
+                        onRemoveItem = viewModel::removeQueuedMessage,
+                        onClearAll = viewModel::clearQueuedMessages
+                    )
+                }
+
                 // 2026 Clutter-Free Liquid Glass Composer Bar
                 FloatingInputBar(
                     text = inputText,
@@ -395,6 +444,14 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                     onTextChange = viewModel::updateInputText,
                     onPasteImageUri = viewModel::attachImageUri,
                     onAttachClick = { showAttachSheet = true },
+                    onEditAttachmentClick = {
+                        pendingAttachment?.let { att ->
+                            val src = att.originalImagePath ?: att.localImagePath
+                            if (src != null) {
+                                imageEditorRequest = Triple(src, att.imagePins, false)
+                            }
+                        }
+                    },
                     onRemoveAttachment = viewModel::clearAttachment,
                     onMicClick = {
                         if (isRecordingVoice) {
@@ -412,9 +469,8 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                         }
                     },
                     onCancelVoice = viewModel::cancelVoiceRecording,
-                    onSendOrStopClick = {
-                        if (isStreaming) viewModel.stopGeneration() else viewModel.sendMessage()
-                    }
+                    onSendOrStopClick = { viewModel.sendMessage() },
+                    onStopClick = { viewModel.stopGeneration() }
                 )
             }
         }
@@ -440,7 +496,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         ModalBottomSheet(
             onDismissRequest = { showAttachSheet = false },
             sheetState = attachSheetState,
-            containerColor = Color(0xFF0E0E13),
+            containerColor = MidoColors.SheetBg,
             contentColor = MidoColors.TextPrimary,
             dragHandle = {
                 Box(
@@ -449,7 +505,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                         .width(36.dp)
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.2f))
+                        .background(MidoColors.TextSecondary.copy(alpha = 0.25f))
                 )
             }
         ) {
@@ -546,7 +602,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     if (showPromptLibrarySheet) {
         ModalBottomSheet(
             onDismissRequest = { showPromptLibrarySheet = false },
-            containerColor = Color(0xFF0E0E13),
+            containerColor = MidoColors.SheetBg,
             contentColor = MidoColors.TextPrimary
         ) {
             Column(
@@ -568,7 +624,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = Color(0xFF16161E))
+                            .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = MidoColors.SurfaceCard)
                             .liquidGlassClickable(RoundedCornerShape(16.dp)) {
                                 viewModel.updateInputText(promptBody)
                                 showPromptLibrarySheet = false
@@ -594,10 +650,24 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         }
     }
 
-    activeSandboxProject?.let { (lang, code) ->
+    imageEditorRequest?.let { (path, pins, startInViewOnly) ->
+        ImageEditorDialog(
+            imagePath = path,
+            initialPins = pins,
+            startInViewOnly = startInViewOnly,
+            onApplyEditedImage = { editedPath, newPins ->
+                viewModel.updateEditedImageAttachment(editedPath, newPins, path)
+                imageEditorRequest = null
+            },
+            onDismiss = { imageEditorRequest = null }
+        )
+    }
+
+    activeSandboxProject?.let { (lang, code, title) ->
         ProjectPreviewDialog(
             language = lang,
             code = code,
+            title = title,
             onDismiss = { activeSandboxProject = null }
         )
     }
@@ -656,7 +726,7 @@ private fun GlassAttachTile(
 ) {
     Column(
         modifier = modifier
-            .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = Color(0xFF171720), baseAlpha = 0.8f)
+            .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = MidoColors.SurfaceCard, baseAlpha = 0.85f)
             .liquidGlassClickable(RoundedCornerShape(20.dp), onClick = onClick)
             .padding(vertical = 16.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -665,10 +735,10 @@ private fun GlassAttachTile(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .liquidGlassSurface(CircleShape, tintColor = Color(0xFF242432), selected = true),
+                .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface, selected = true),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
+            Icon(icon, null, tint = MidoColors.TextPrimary, modifier = Modifier.size(21.dp))
         }
         Text(
             text = label,
@@ -690,7 +760,7 @@ private fun GlassAttachmentRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .liquidGlassSurface(RoundedCornerShape(18.dp), tintColor = Color(0xFF16161E), baseAlpha = 0.8f)
+            .liquidGlassSurface(RoundedCornerShape(18.dp), tintColor = MidoColors.SurfaceCard, baseAlpha = 0.85f)
             .liquidGlassClickable(RoundedCornerShape(18.dp), onClick = onClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -698,10 +768,10 @@ private fun GlassAttachmentRow(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .liquidGlassSurface(CircleShape, tintColor = Color(0xFF232330), selected = true),
+                .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface, selected = true),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = MidoColors.TextPrimary, modifier = Modifier.size(20.dp))
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -716,6 +786,153 @@ private fun GlassAttachmentRow(
                 color = MidoColors.TextSecondary,
                 fontSize = 12.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun QueuedMessagesDock(
+    queued: List<ChatViewModel.QueuedChatMessage>,
+    isWindowOpen: Boolean,
+    onToggleOpen: () -> Unit,
+    onRemoveItem: (Long) -> Unit,
+    onClearAll: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val accent = MidoColors.PurpleAccent
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 3.dp)
+            .animateContentSize()
+    ) {
+        AnimatedContent(targetState = isWindowOpen, label = "queueWindow") { open ->
+            if (!open) {
+                Row(
+                    modifier = Modifier
+                        .liquidGlassSurface(CircleShape, tintColor = MidoColors.SurfaceCard, baseAlpha = 0.88f)
+                        .liquidGlassClickable(CircleShape, onClick = onToggleOpen)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Rounded.Schedule, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = strings.queueOpenPillLabel(queued.size),
+                        color = MidoColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = MidoColors.TextSecondary, modifier = Modifier.size(16.dp))
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(18.dp),
+                            tintColor = MidoColors.SurfaceCard,
+                            baseAlpha = 0.90f
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                            Text(
+                                text = strings.queueWindowTitle(queued.size),
+                                color = MidoColors.TextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = strings.queueClearAll,
+                                color = MidoColors.ErrorRed,
+                                fontSize = 11.5.sp,
+                                modifier = Modifier
+                                    .liquidGlassClickable(CircleShape, onClick = onClearAll)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .liquidGlassClickable(CircleShape, onClick = onToggleOpen),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = strings.queueHideWindowDesc,
+                                    tint = MidoColors.TextSecondary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 120.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        queued.forEachIndexed { idx, item ->
+                            val preview = item.content.ifBlank { item.attachment?.displayName.orEmpty() }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MidoColors.CapsuleSurface.copy(alpha = 0.7f))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${idx + 1}.",
+                                    color = accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = preview,
+                                    color = MidoColors.TextPrimary,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .liquidGlassClickable(CircleShape) { onRemoveItem(item.id) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = null,
+                                        tint = MidoColors.TextSecondary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

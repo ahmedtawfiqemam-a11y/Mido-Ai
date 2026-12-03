@@ -107,7 +107,7 @@ fun UpdateDialog(
             dismissOnBackPress = canDismiss,
             dismissOnClickOutside = canDismiss
         ),
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = {
@@ -191,7 +191,7 @@ fun UpdateDialog(
                             .liquidGlassClickable(CircleShape, onClick = onStartDownload)
                             .padding(horizontal = 18.dp, vertical = 9.dp)
                     ) {
-                        Text(strings.updatesUpdateNowBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(strings.updatesUpdateNowBtn, color = MidoColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -210,7 +210,7 @@ fun UpdateDialog(
                                 .liquidGlassClickable(CircleShape, onClick = onGrantInstallPermission)
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            Text(strings.updatesAllowInstallBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(strings.updatesAllowInstallBtn, color = MidoColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -243,7 +243,7 @@ fun WhatsNewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = {
@@ -276,7 +276,7 @@ fun WhatsNewDialog(
                     .liquidGlassClickable(CircleShape, onClick = onDismiss)
                     .padding(horizontal = 20.dp, vertical = 9.dp)
             ) {
-                Text(strings.updatesAwesomeBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(strings.updatesAwesomeBtn, color = MidoColors.TextPrimary, fontWeight = FontWeight.SemiBold)
             }
         }
     )

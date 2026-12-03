@@ -2,5 +2,9 @@
 <paths>
     <cache-path name="camera_images" path="images/" />
     <cache-path name="apk_updates" path="updates/" />
+    <cache-path name="cache_exports" path="exports/" />
+    <files-path name="images" path="images/" />
+    <files-path name="attachments" path="attachments/" />
+    <files-path name="avatars" path="avatars/" />
     <files-path name="exports" path="exports/" />
 </paths>

@@ -218,6 +218,47 @@ class CloudSyncManager(
         _syncState.value = if (isCloudConfigured) CloudSyncState.SignedOut else CloudSyncState.NotConfigured
     }
 
+    suspend fun deleteAccountAndCloudData(): Result<Unit> = syncMutex.withLock {
+        val db = firestore
+        val user = auth?.currentUser
+        val s = settingsManager.settings.value
+        return@withLock runCatching {
+            if (db != null && user != null) {
+                val uid = user.uid
+                runCatching {
+                    val convDocs = db.collection("users").document(uid)
+                        .collection("conversations").get().await().documents
+                    for (doc in convDocs) {
+                        doc.reference.delete().await()
+                    }
+                    db.collection("users").document(uid).delete().await()
+                }
+                user.delete().await()
+            }
+            dao.deleteAllConversations()
+            settingsManager.clearLocalProfileOnAccountDeletion()
+            runCatching {
+                CredentialManager.create(appContext).clearCredentialState(ClearCredentialStateRequest())
+            }
+            _currentUser.value = null
+            _syncState.value = if (isCloudConfigured) CloudSyncState.SignedOut else CloudSyncState.NotConfigured
+            Unit
+        }.recoverCatching { err ->
+            val msg = if (err.message?.contains("RECENT_LOGIN", ignoreCase = true) == true ||
+                err.javaClass.simpleName.contains("RecentLogin", ignoreCase = true)
+            ) {
+                if (s.language == com.mido.ai.ui.theme.AppLanguage.ENGLISH) {
+                    "For security, please sign in again before deleting your account."
+                } else {
+                    "لأسباب أمنية، يرجى تسجيل الخروج والدخول مرة أخرى قبل حذف الحساب نهائياً."
+                }
+            } else {
+                err.localizedMessage ?: "Failed to delete account"
+            }
+            throw IllegalStateException(msg, err)
+        }
+    }
+
     fun scheduleAutoSync() {
         if (!isCloudConfigured || auth?.currentUser == null) return
         scope.launch { syncNow() }
@@ -322,6 +363,12 @@ class CloudSyncManager(
                     agentModeId = userSnap.getString("agentModeId") ?: "",
                     autoDeepSearch = userSnap.getBoolean("autoDeepSearch") ?: true,
                     autoMemory = userSnap.getBoolean("autoMemory") ?: true,
+                    colorModeId = userSnap.getString("colorModeId") ?: "",
+                    accentColorId = userSnap.getString("accentColorId") ?: "",
+                    profileFullName = userSnap.getString("profileFullName") ?: "",
+                    profileNickname = userSnap.getString("profileNickname") ?: "",
+                    profileAvatarBase64 = userSnap.getString("profileAvatarBase64") ?: "",
+                    profileAvatarCleared = userSnap.getBoolean("profileAvatarCleared") ?: false,
                     cloudUpdatedAt = cloudUpdatedAt
                 )
             } else {
@@ -429,6 +476,12 @@ class CloudSyncManager(
             "autoDeepSearch" to s.autoDeepSearch,
             "autoMemory" to s.autoMemory,
             "fontStyleId" to s.fontStyle.id,
+            "colorModeId" to s.colorMode.id,
+            "accentColorId" to s.accentColor.id,
+            "profileFullName" to s.profileFullName,
+            "profileNickname" to s.profileNickname,
+            "profileAvatarBase64" to (if (s.profileAvatarCleared) "" else settingsManager.exportProfileAvatarBase64()),
+            "profileAvatarCleared" to s.profileAvatarCleared,
             "oledPureBlack" to s.oledPureBlack,
             "autoFallback" to s.autoFallback,
             "autoSpeakReplies" to s.autoSpeakReplies,

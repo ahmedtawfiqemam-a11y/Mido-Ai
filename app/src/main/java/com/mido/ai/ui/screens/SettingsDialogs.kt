@@ -70,7 +70,7 @@ internal fun ApiKeyEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = {
@@ -177,7 +177,7 @@ internal fun ApiKeyEditorDialog(
                     }
                     .padding(horizontal = 18.dp, vertical = 9.dp)
             ) {
-                Text(strings.saveBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(strings.saveBtn, color = MidoColors.TextPrimary, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -205,7 +205,7 @@ internal fun MemoryEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = { Text(strings.memoryDialogTitle, fontWeight = FontWeight.Bold) },
@@ -249,7 +249,7 @@ internal fun MemoryEditorDialog(
                     .liquidGlassClickable(CircleShape) { onSave(memory, sysPrompt) }
                     .padding(horizontal = 18.dp, vertical = 9.dp)
             ) {
-                Text(strings.saveBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(strings.saveBtn, color = MidoColors.TextPrimary, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -275,7 +275,7 @@ internal fun UpdateRepoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = { Text(strings.repoDialogTitle, fontWeight = FontWeight.Bold) },
@@ -303,7 +303,7 @@ internal fun UpdateRepoDialog(
                     .liquidGlassClickable(CircleShape) { onSave(repoInput) }
                     .padding(horizontal = 18.dp, vertical = 9.dp)
             ) {
-                Text(strings.saveBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(strings.saveBtn, color = MidoColors.TextPrimary, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -331,7 +331,7 @@ internal fun FontPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = { Text(strings.fontDialogTitle, fontWeight = FontWeight.Bold) },
@@ -385,7 +385,7 @@ internal fun LanguagePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = { Text(strings.languageTitle, fontWeight = FontWeight.Bold) },
@@ -425,7 +425,7 @@ internal fun PersonaPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = { Text(strings.personaDialogTitle, fontWeight = FontWeight.Bold) },
@@ -470,7 +470,7 @@ internal fun AgentModePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = { Text(strings.agentModeDialogTitle, fontWeight = FontWeight.Bold) },
@@ -529,7 +529,7 @@ internal fun AboutDeveloperDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = { Text(strings.devTitle, fontWeight = FontWeight.Bold) },
@@ -658,7 +658,7 @@ internal fun EmailAuthDialog(
 
     AlertDialog(
         onDismissRequest = { if (!loading) onDismiss() },
-        containerColor = Color(0xFF14141A),
+        containerColor = MidoColors.GlassPopoverBg,
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = {
@@ -781,19 +781,19 @@ internal fun EmailAuthDialog(
                     .padding(horizontal = 18.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(15.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(15.dp),
+                            strokeWidth = 2.dp,
+                            color = MidoColors.TextPrimary
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = if (isRegister) strings.emailAuthActionCreate else strings.emailAuthActionLogin,
+                        color = MidoColors.TextPrimary,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
-                Text(
-                    text = if (isRegister) strings.emailAuthActionCreate else strings.emailAuthActionLogin,
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
         },
         dismissButton = {

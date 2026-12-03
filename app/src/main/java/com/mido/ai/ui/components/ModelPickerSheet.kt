@@ -77,7 +77,7 @@ fun ModelPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0E0E13),
+        containerColor = MidoColors.SheetBg,
         contentColor = MidoColors.TextPrimary,
         dragHandle = {
             Box(
@@ -86,7 +86,7 @@ fun ModelPickerSheet(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.2f))
+                    .background(MidoColors.TextSecondary.copy(alpha = 0.3f))
             )
         }
     ) {
@@ -156,9 +156,9 @@ fun ModelPickerSheet(
                         modifier = Modifier
                             .liquidGlassSurface(
                                 shape = CircleShape,
-                                tintColor = Color(0xFF191921),
+                                tintColor = MidoColors.CapsuleSurface,
                                 selected = selected,
-                                baseAlpha = 0.72f
+                                baseAlpha = 0.80f
                             )
                             .liquidGlassClickable(CircleShape) { viewingProvider = provider }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -173,7 +173,7 @@ fun ModelPickerSheet(
                         )
                         Text(
                             text = provider.localizedName(strings),
-                            color = if (selected) Color.White else MidoColors.TextSecondary,
+                            color = if (selected) MidoColors.TextPrimary else MidoColors.TextSecondary,
                             fontSize = 12.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         )
@@ -185,7 +185,7 @@ fun ModelPickerSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlassSurface(RoundedCornerShape(18.dp), tintColor = Color(0xFF15151C))
+                    .liquidGlassSurface(RoundedCornerShape(18.dp), tintColor = MidoColors.SurfaceCard)
             ) {
                 Row(
                     modifier = Modifier
@@ -211,7 +211,7 @@ fun ModelPickerSheet(
                                 modifier = Modifier
                                     .liquidGlassSurface(
                                         shape = CircleShape,
-                                        tintColor = Color(0xFF202029),
+                                        tintColor = MidoColors.CapsuleSurface,
                                         selected = isSelected
                                     )
                                     .liquidGlassClickable(CircleShape) { onSelectReasoning(effort) }
@@ -219,7 +219,7 @@ fun ModelPickerSheet(
                             ) {
                                 Text(
                                     text = effortText,
-                                    color = if (isSelected) Color.White else MidoColors.TextSecondary,
+                                    color = if (isSelected) MidoColors.TextPrimary else MidoColors.TextSecondary,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                 )
@@ -228,7 +228,7 @@ fun ModelPickerSheet(
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF24242E), thickness = 0.75.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                HorizontalDivider(color = MidoColors.DividerSubtle, thickness = 0.75.dp, modifier = Modifier.padding(horizontal = 12.dp))
 
                 Row(
                     modifier = Modifier
@@ -247,7 +247,7 @@ fun ModelPickerSheet(
                         onCheckedChange = onToggleAutoFallback,
                         modifier = Modifier.scale(0.82f),
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
+                            checkedThumbColor = MidoColors.OnAccent,
                             checkedTrackColor = MidoColors.PurpleAccent,
                             uncheckedThumbColor = MidoColors.TextSecondary,
                             uncheckedTrackColor = MidoColors.CapsuleSurface
@@ -261,7 +261,7 @@ fun ModelPickerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 260.dp)
-                    .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = Color(0xFF14141B)),
+                    .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = MidoColors.SurfaceCard),
             ) {
                 itemsIndexed(models, key = { _, it -> "${it.provider.id}:${it.id}" }) { index, model ->
                     val isSelected = settings.selectedProvider == viewingProvider &&
@@ -290,7 +290,7 @@ fun ModelPickerSheet(
                             ) {
                                 Text(
                                     text = model.localizedLabel(settings.language, strings),
-                                    color = if (isSelected) Color.White else MidoColors.TextPrimary,
+                                    color = MidoColors.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,
@@ -302,7 +302,7 @@ fun ModelPickerSheet(
                                         modifier = Modifier
                                             .liquidGlassSurface(
                                                 shape = CircleShape,
-                                                tintColor = Color(0xFF23232E),
+                                                tintColor = MidoColors.CapsuleSurface,
                                                 selected = isSelected,
                                                 borderWidth = 0.6.dp
                                             )
@@ -329,7 +329,7 @@ fun ModelPickerSheet(
                         }
                         if (index < models.lastIndex) {
                             HorizontalDivider(
-                                color = Color(0xFF22222B),
+                                color = MidoColors.DividerSubtle,
                                 thickness = 0.7.dp,
                                 modifier = Modifier.padding(horizontal = 14.dp)
                             )

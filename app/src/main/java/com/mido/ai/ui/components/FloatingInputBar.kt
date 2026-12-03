@@ -2,10 +2,13 @@ package com.mido.ai.ui.components
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +17,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.content.MediaType
 import androidx.compose.foundation.content.ReceiveContentListener
 import androidx.compose.foundation.content.consume
@@ -24,13 +28,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -42,6 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -50,21 +57,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -88,10 +100,12 @@ fun FloatingInputBar(
     onTextChange: (String) -> Unit,
     onPasteImageUri: (Uri) -> Unit,
     onAttachClick: () -> Unit,
+    onEditAttachmentClick: () -> Unit = {},
     onRemoveAttachment: () -> Unit,
     onMicClick: () -> Unit,
     onCancelVoice: () -> Unit,
     onSendOrStopClick: () -> Unit,
+    onStopClick: () -> Unit = onSendOrStopClick,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -100,6 +114,14 @@ fun FloatingInputBar(
     val latestText by rememberUpdatedState(text)
     val latestOnTextChange by rememberUpdatedState(onTextChange)
     val latestOnPasteImageUri by rememberUpdatedState(onPasteImageUri)
+    var isFocused by remember { mutableStateOf(false) }
+
+    val isExpanded = isFocused ||
+        textFieldState.text.isNotEmpty() ||
+        pendingAttachment != null ||
+        isProcessingAttachment ||
+        isRecordingVoice ||
+        isTranscribing
 
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }.collect { current ->
@@ -141,36 +163,47 @@ fun FloatingInputBar(
         label = "pulseAlpha"
     )
 
+    val fadeBg = MidoColors.ScaffoldBg
+    val accent = MidoColors.PurpleAccent
+    val onAccent = MidoColors.OnAccent
+    val orbSecondaryBg = if (MidoColors.IsDarkTheme) Color(0xFF23232C) else Color(0xFFE4E4EE)
+    val stripBg = if (MidoColors.IsDarkTheme) Color(0xFF1F1F28) else Color(0xFFECECF4)
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color.Transparent, MidoColors.OledBlack.copy(alpha = 0.85f), MidoColors.OledBlack)
+                    listOf(Color.Transparent, fadeBg.copy(alpha = 0.85f), fadeBg)
                 )
             )
-            .imePadding()
-            .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = 0.86f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
                 .liquidGlassSurface(
                     shape = RoundedCornerShape(28.dp),
-                    tintColor = Color(0xFF17171D),
-                    accentColor = if (isSearchingWeb) MidoColors.PurpleAccent else Color.White.copy(alpha = 0.25f),
-                    baseAlpha = 0.80f
+                    tintColor = MidoColors.GlassSurface,
+                    accentColor = if (isSearchingWeb) accent else if (MidoColors.IsDarkTheme) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.12f),
+                    baseAlpha = 0.86f
                 )
-                .padding(horizontal = 12.dp, vertical = 9.dp)
+                .padding(horizontal = if (isExpanded) 12.dp else 10.dp, vertical = if (isExpanded) 9.dp else 7.dp)
         ) {
-            // Attachment Preview / Status Strip
+            // Attachment Preview / Status Strip (clickable for Image Crop & Pin Mentions)
             if (isProcessingAttachment) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
-                        .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = Color(0xFF1E1E26))
+                        .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = stripBg)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -178,7 +211,7 @@ fun FloatingInputBar(
                     CircularProgressIndicator(
                         modifier = Modifier.size(15.dp),
                         strokeWidth = 2.dp,
-                        color = MidoColors.PurpleAccent
+                        color = accent
                     )
                     Text(
                         text = strings.preparingAttachment,
@@ -190,40 +223,73 @@ fun FloatingInputBar(
                 Row(
                     modifier = Modifier
                         .padding(bottom = 8.dp)
-                        .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = Color(0xFF1F1F28))
+                        .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = stripBg)
+                        .then(
+                            if (pendingAttachment.localImagePath != null) {
+                                Modifier.clickable(onClick = onEditAttachmentClick)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (pendingAttachment.localImagePath != null) {
-                        AsyncImage(
-                            model = File(pendingAttachment.localImagePath),
-                            contentDescription = pendingAttachment.displayName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                        )
+                        Box {
+                            AsyncImage(
+                                model = File(pendingAttachment.localImagePath),
+                                contentDescription = pendingAttachment.displayName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = strings.imageViewerEditBtn,
+                                    tint = onAccent,
+                                    modifier = Modifier.size(10.dp)
+                                )
+                            }
+                        }
                     } else {
                         Icon(
                             imageVector = Icons.Outlined.Description,
                             contentDescription = null,
-                            tint = MidoColors.PurpleAccent,
+                            tint = accent,
                             modifier = Modifier.size(19.dp)
                         )
                     }
-                    Text(
-                        text = pendingAttachment.displayName,
-                        color = MidoColors.TextPrimary,
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(
+                            text = pendingAttachment.displayName,
+                            color = MidoColors.TextPrimary,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (pendingAttachment.imagePins.isNotEmpty()) {
+                            Text(
+                                text = strings.imageEditorPinBadgeCount(pendingAttachment.imagePins.size),
+                                color = accent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .size(22.dp)
-                            .liquidGlassSurface(CircleShape, tintColor = Color(0xFF2B2B36))
+                            .liquidGlassSurface(CircleShape, tintColor = orbSecondaryBg)
                             .liquidGlassClickable(CircleShape, onClick = onRemoveAttachment),
                         contentAlignment = Alignment.Center
                     ) {
@@ -245,7 +311,7 @@ fun FloatingInputBar(
                         .padding(bottom = 8.dp)
                         .liquidGlassSurface(
                             RoundedCornerShape(16.dp),
-                            tintColor = Color(0xFF1C1629),
+                            tintColor = stripBg,
                             selected = true
                         )
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -261,7 +327,7 @@ fun FloatingInputBar(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(15.dp),
                                 strokeWidth = 2.dp,
-                                color = MidoColors.PurpleAccent
+                                color = accent
                             )
                             Text(
                                 text = strings.transcribingHint,
@@ -270,7 +336,7 @@ fun FloatingInputBar(
                             )
                         } else {
                             MidoVoiceWaveIcon(
-                                tint = MidoColors.PurpleAccent.copy(alpha = pulseAlpha),
+                                tint = accent.copy(alpha = pulseAlpha),
                                 iconSize = 18.dp
                             )
                             Text(
@@ -294,195 +360,292 @@ fun FloatingInputBar(
                 }
             }
 
-            // Clean Text Input with fixed decorator
-            BasicTextField(
-                state = textFieldState,
-                textStyle = LocalTextStyle.current.copy(
-                    color = MidoColors.TextPrimary,
-                    fontSize = 14.5.sp,
-                    lineHeight = 21.5.sp,
-                    textDirection = TextDirection.Content
-                ),
-                cursorBrush = SolidColor(MidoColors.PurpleAccent),
-                lineLimits = TextFieldLineLimits.MultiLine(
-                    minHeightInLines = 1,
-                    maxHeightInLines = 6
-                ),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Default
-                ),
-                onKeyboardAction = { performDefaultAction ->
-                    performDefaultAction()
-                },
-                decorator = { innerTextField ->
+            // Contract <-> Expand Adaptive Composer Layout (preserves exact BasicTextField & focus state!)
+            Layout(
+                modifier = Modifier.fillMaxWidth(),
+                content = {
+                    // [0] '+' Attach Orb
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 30.dp, max = 132.dp)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        if (textFieldState.text.isEmpty()) {
-                            Text(
-                                text = strings.askPlaceholder,
-                                color = MidoColors.TextSecondary,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                            .size(38.dp)
+                            .liquidGlassSurface(
+                                shape = CircleShape,
+                                tintColor = orbSecondaryBg,
+                                baseAlpha = 0.84f
                             )
-                        }
-                        innerTextField()
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .contentReceiver(receiveContentListener)
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Clutter-free Bottom Action Row: ONLY '+' Glass Attach Orb & Morphing Voice/Send Orb
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .liquidGlassSurface(
-                            shape = CircleShape,
-                            tintColor = Color(0xFF23232C),
-                            baseAlpha = 0.78f
+                            .liquidGlassClickable(
+                                shape = CircleShape,
+                                enabled = !isProcessingAttachment,
+                                onClick = onAttachClick
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MidoPlusModernIcon(
+                            tint = if (isProcessingAttachment) MidoColors.TextSecondary else MidoColors.TextPrimary,
+                            iconSize = 19.dp
                         )
-                        .liquidGlassClickable(
-                            shape = CircleShape,
-                            enabled = !isStreaming && !isProcessingAttachment,
-                            onClick = onAttachClick
+                    }
+
+                    // [1] Input Field (single node preserved continuously)
+                    BasicTextField(
+                        state = textFieldState,
+                        textStyle = LocalTextStyle.current.copy(
+                            color = MidoColors.TextPrimary,
+                            fontSize = 14.5.sp,
+                            lineHeight = 21.5.sp,
+                            textDirection = TextDirection.Content
                         ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    MidoPlusModernIcon(
-                        tint = if (isStreaming || isProcessingAttachment) MidoColors.TextSecondary else MidoColors.TextPrimary,
-                        iconSize = 19.dp
+                        cursorBrush = SolidColor(accent),
+                        lineLimits = if (isExpanded) {
+                            TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6)
+                        } else {
+                            TextFieldLineLimits.SingleLine
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Default
+                        ),
+                        onKeyboardAction = { performDefaultAction -> performDefaultAction() },
+                        decorator = { innerTextField ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 32.dp, max = 132.dp)
+                                    .padding(horizontal = 6.dp, vertical = if (isExpanded) 4.dp else 2.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (textFieldState.text.isEmpty()) {
+                                    Text(
+                                        text = strings.askPlaceholder,
+                                        color = MidoColors.TextSecondary,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .contentReceiver(receiveContentListener)
                     )
-                }
 
-                Spacer(modifier = Modifier.weight(1f))
+                    // [2] Morphing Action Orb (Voice / Stop / Confirm / Send / Dual Queue+Stop)
+                    val orbMode = when {
+                        isRecordingVoice -> 2
+                        isStreaming && canSend -> 4
+                        isStreaming -> 1
+                        canSend -> 3
+                        else -> 0
+                    }
 
-                val orbMode = when {
-                    isStreaming -> 1
-                    isRecordingVoice -> 2
-                    canSend -> 3
-                    else -> 0
-                }
-
-                AnimatedContent(
-                    targetState = orbMode,
-                    transitionSpec = {
-                        (fadeIn(tween(180)) + scaleIn(initialScale = 0.85f)) togetherWith
-                            (fadeOut(tween(140)) + scaleOut(targetScale = 0.85f))
-                    },
-                    label = "composerOrb"
-                ) { state ->
-                    when (state) {
-                        1 -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .liquidGlassSurface(
-                                        shape = CircleShape,
-                                        tintColor = Color(0xFF3A1A26),
-                                        accentColor = MidoColors.ErrorRed,
-                                        selected = true
-                                    )
-                                    .liquidGlassClickable(
-                                        shape = CircleShape,
-                                        accentGlow = MidoColors.ErrorRed,
-                                        onClick = onSendOrStopClick
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Stop,
-                                    contentDescription = strings.stopDesc,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(19.dp)
-                                )
+                    AnimatedContent(
+                        targetState = orbMode,
+                        transitionSpec = {
+                            (fadeIn(tween(180)) + scaleIn(initialScale = 0.85f)) togetherWith
+                                (fadeOut(tween(140)) + scaleOut(targetScale = 0.85f))
+                        },
+                        label = "composerOrb"
+                    ) { state ->
+                        when (state) {
+                            4 -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .liquidGlassSurface(
+                                                shape = CircleShape,
+                                                tintColor = Color(0xFF3A1A26),
+                                                accentColor = MidoColors.ErrorRed,
+                                                selected = true
+                                            )
+                                            .liquidGlassClickable(
+                                                shape = CircleShape,
+                                                accentGlow = MidoColors.ErrorRed,
+                                                onClick = onStopClick
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Stop,
+                                            contentDescription = strings.stopDesc,
+                                            tint = MidoColors.ErrorRed,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .background(
+                                                brush = Brush.linearGradient(
+                                                    listOf(MidoColors.AccentGradientLight, accent, MidoColors.AccentGradientDark)
+                                                ),
+                                                shape = CircleShape
+                                            )
+                                            .liquidGlassClickable(
+                                                shape = CircleShape,
+                                                accentGlow = onAccent,
+                                                onClick = onSendOrStopClick
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        MidoSendAeroIcon(
+                                            tint = onAccent,
+                                            iconSize = 18.dp
+                                        )
+                                    }
+                                }
                             }
-                        }
 
-                        2 -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .liquidGlassSurface(
-                                        shape = CircleShape,
-                                        tintColor = Color(0xFF2B1C45),
-                                        accentColor = MidoColors.PurpleAccent,
-                                        selected = true
-                                    )
-                                    .liquidGlassClickable(
-                                        shape = CircleShape,
-                                        onClick = onMicClick
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = strings.voiceRecordDesc,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-
-                        3 -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .background(
-                                        brush = Brush.linearGradient(
-                                            listOf(Color(0xFFC084FC), MidoColors.PurpleAccent, Color(0xFF7E22CE))
+                            1 -> {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .liquidGlassSurface(
+                                            shape = CircleShape,
+                                            tintColor = Color(0xFF3A1A26),
+                                            accentColor = MidoColors.ErrorRed,
+                                            selected = true
+                                        )
+                                        .liquidGlassClickable(
+                                            shape = CircleShape,
+                                            accentGlow = MidoColors.ErrorRed,
+                                            onClick = onStopClick
                                         ),
-                                        shape = CircleShape
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Stop,
+                                        contentDescription = strings.stopDesc,
+                                        tint = MidoColors.ErrorRed,
+                                        modifier = Modifier.size(19.dp)
                                     )
-                                    .liquidGlassClickable(
-                                        shape = CircleShape,
-                                        accentGlow = Color.White,
-                                        onClick = onSendOrStopClick
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                MidoSendAeroIcon(
-                                    tint = Color.White,
-                                    iconSize = 18.dp
-                                )
+                                }
                             }
-                        }
 
-                        else -> {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .liquidGlassSurface(
-                                        shape = CircleShape,
-                                        tintColor = Color(0xFF282834),
-                                        baseAlpha = 0.88f
+                            2 -> {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .liquidGlassSurface(
+                                            shape = CircleShape,
+                                            tintColor = accent.copy(alpha = 0.28f),
+                                            accentColor = accent,
+                                            selected = true
+                                        )
+                                        .liquidGlassClickable(
+                                            shape = CircleShape,
+                                            onClick = onMicClick
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = strings.voiceRecordDesc,
+                                        tint = MidoColors.TextPrimary,
+                                        modifier = Modifier.size(19.dp)
                                     )
-                                    .liquidGlassClickable(
-                                        shape = CircleShape,
-                                        enabled = !isTranscribing,
-                                        onClick = onMicClick
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                MidoVoiceWaveIcon(
-                                    tint = Color.White,
-                                    iconSize = 19.dp
-                                )
+                                }
+                            }
+
+                            3 -> {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(
+                                            brush = Brush.linearGradient(
+                                                listOf(MidoColors.AccentGradientLight, accent, MidoColors.AccentGradientDark)
+                                            ),
+                                            shape = CircleShape
+                                        )
+                                        .liquidGlassClickable(
+                                            shape = CircleShape,
+                                            accentGlow = onAccent,
+                                            onClick = onSendOrStopClick
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    MidoSendAeroIcon(
+                                        tint = onAccent,
+                                        iconSize = 18.dp
+                                    )
+                                }
+                            }
+
+                            else -> {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .liquidGlassSurface(
+                                            shape = CircleShape,
+                                            tintColor = orbSecondaryBg,
+                                            baseAlpha = 0.88f
+                                        )
+                                        .liquidGlassClickable(
+                                            shape = CircleShape,
+                                            enabled = !isTranscribing,
+                                            onClick = onMicClick
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    MidoVoiceWaveIcon(
+                                        tint = MidoColors.TextPrimary,
+                                        iconSize = 19.dp
+                                    )
+                                }
                             }
                         }
+                    }
+                }
+            ) { measurables, constraints ->
+                val attachMeas = measurables[0]
+                val textMeas = measurables[1]
+                val actionMeas = measurables[2]
+
+                val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+                val attachPlaceable = attachMeas.measure(childConstraints)
+                val actionPlaceable = actionMeas.measure(childConstraints)
+
+                if (!isExpanded) {
+                    val gapPx = 8.dp.roundToPx()
+                    val textMaxW = (constraints.maxWidth - attachPlaceable.width - actionPlaceable.width - gapPx * 2)
+                        .coerceAtLeast(64)
+                    val textPlaceable = textMeas.measure(
+                        Constraints(minWidth = textMaxW, maxWidth = textMaxW, minHeight = 0, maxHeight = constraints.maxHeight)
+                    )
+                    val totalHeight = maxOf(attachPlaceable.height, actionPlaceable.height, textPlaceable.height)
+                    layout(constraints.maxWidth, totalHeight) {
+                        attachPlaceable.placeRelative(0, (totalHeight - attachPlaceable.height) / 2)
+                        textPlaceable.placeRelative(attachPlaceable.width + gapPx, (totalHeight - textPlaceable.height) / 2)
+                        actionPlaceable.placeRelative(constraints.maxWidth - actionPlaceable.width, (totalHeight - actionPlaceable.height) / 2)
+                    }
+                } else {
+                    val rowGapPx = 6.dp.roundToPx()
+                    val textPlaceable = textMeas.measure(
+                        Constraints(
+                            minWidth = constraints.maxWidth,
+                            maxWidth = constraints.maxWidth,
+                            minHeight = 0,
+                            maxHeight = constraints.maxHeight
+                        )
+                    )
+                    val bottomHeight = maxOf(attachPlaceable.height, actionPlaceable.height)
+                    val totalHeight = textPlaceable.height + rowGapPx + bottomHeight
+                    layout(constraints.maxWidth, totalHeight) {
+                        textPlaceable.placeRelative(0, 0)
+                        attachPlaceable.placeRelative(
+                            0,
+                            textPlaceable.height + rowGapPx + (bottomHeight - attachPlaceable.height) / 2
+                        )
+                        actionPlaceable.placeRelative(
+                            constraints.maxWidth - actionPlaceable.width,
+                            textPlaceable.height + rowGapPx + (bottomHeight - actionPlaceable.height) / 2
+                        )
                     }
                 }
             }

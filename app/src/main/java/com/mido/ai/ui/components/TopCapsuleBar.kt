@@ -191,7 +191,7 @@ fun TopCapsuleBar(
                                     .width(206.dp)
                                     .liquidGlassSurface(
                                         shape = RoundedCornerShape(22.dp),
-                                        tintColor = Color(0xFF15151E),
+                                        tintColor = MidoColors.GlassPopoverBg,
                                         baseAlpha = 0.94f
                                     )
                                     .padding(vertical = 6.dp)
@@ -283,7 +283,7 @@ private fun GlassMenuRow(
 @Composable
 private fun MenuGlassDivider() {
     HorizontalDivider(
-        color = Color(0xFF282834),
+        color = MidoColors.DividerSubtle,
         thickness = 0.7.dp,
         modifier = Modifier.padding(horizontal = 12.dp)
     )

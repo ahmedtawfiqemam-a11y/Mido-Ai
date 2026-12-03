@@ -1,7 +1,9 @@
 package com.mido.ai.ui.components
 
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,17 +13,21 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -29,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
@@ -60,11 +68,16 @@ fun MessageBubble(
     isSpeakingThis: Boolean,
     onToggleSpeak: () -> Unit,
     onRegenerate: () -> Unit,
-    onRunCode: ((language: String, code: String) -> Unit)? = null,
+    onImageClick: ((imagePath: String) -> Unit)? = null,
+    onRunCode: ((language: String, code: String, title: String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (message.role == "user") {
-        UserMessageItem(message = message, modifier = modifier)
+        UserMessageItem(
+            message = message,
+            onImageClick = onImageClick,
+            modifier = modifier
+        )
     } else {
         AssistantMessageItem(
             message = message,
@@ -80,7 +93,11 @@ fun MessageBubble(
 }
 
 @Composable
-private fun UserMessageItem(message: MessageEntity, modifier: Modifier = Modifier) {
+private fun UserMessageItem(
+    message: MessageEntity,
+    onImageClick: ((String) -> Unit)?,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -93,7 +110,7 @@ private fun UserMessageItem(message: MessageEntity, modifier: Modifier = Modifie
                 .liquidGlassSurface(
                     shape = RoundedCornerShape(22.dp),
                     tintColor = MidoColors.UserBubble,
-                    baseAlpha = 0.85f
+                    baseAlpha = 0.88f
                 )
         ) {
             Column(
@@ -101,21 +118,49 @@ private fun UserMessageItem(message: MessageEntity, modifier: Modifier = Modifie
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (!message.imagePath.isNullOrBlank()) {
-                    AsyncImage(
-                        model = File(message.imagePath),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                    val imgPath = message.imagePath
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 220.dp)
                             .clip(RoundedCornerShape(14.dp))
-                    )
+                            .clickable(enabled = onImageClick != null) {
+                                onImageClick?.invoke(imgPath)
+                            }
+                    ) {
+                        AsyncImage(
+                            model = File(imgPath),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 220.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                        if (onImageClick != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(7.dp)
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ZoomIn,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
                 }
                 if (!message.attachmentName.isNullOrBlank()) {
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF17171D))
+                            .background(MidoColors.GlassSurface)
                             .padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -157,14 +202,16 @@ private fun AssistantMessageItem(
     isSpeakingThis: Boolean,
     onToggleSpeak: () -> Unit,
     onRegenerate: () -> Unit,
-    onRunCode: ((language: String, code: String) -> Unit)?,
+    onRunCode: ((language: String, code: String, title: String) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val strings = LocalAppStrings.current
     var copied by remember { mutableStateOf(false) }
     var showThinking by remember { mutableStateOf(false) }
+    var feedbackVote by remember(message.id) { mutableIntStateOf(0) } // -1, 0, +1
 
     LaunchedEffect(copied) {
         if (copied) {
@@ -179,15 +226,15 @@ private fun AssistantMessageItem(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        // Collapsible Reasoning/Thinking Liquid Glass Card (only shown if thinking exists or currently streaming thoughts)
+        // Collapsible Reasoning/Thinking Liquid Glass Card
         if (message.thinking.isNotBlank()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .liquidGlassSurface(
                         shape = RoundedCornerShape(16.dp),
-                        tintColor = Color(0xFF14141B),
-                        baseAlpha = 0.78f
+                        tintColor = MidoColors.SurfaceCard,
+                        baseAlpha = 0.85f
                     )
                     .liquidGlassClickable(RoundedCornerShape(16.dp)) { showThinking = !showThinking }
                     .padding(horizontal = 12.dp, vertical = 9.dp)
@@ -273,60 +320,98 @@ private fun AssistantMessageItem(
             )
         }
 
-        // Bottom Liquid Glass Action Chips (Copy / Listen / Retry)
+        // Minimal Icon-Only Claude-Style Action Row (Copy / Share / Play / Thumbs Up / Thumbs Down / Regenerate)
         if (!isStreamingThis && message.content.isNotBlank()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ActionGlassChip(
-                    icon = {
-                        Icon(
-                            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                            contentDescription = strings.copy,
-                            tint = if (copied) MidoColors.SuccessGreen else MidoColors.TextSecondary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    },
-                    label = if (copied) strings.copied else strings.copy,
-                    labelColor = if (copied) MidoColors.SuccessGreen else MidoColors.TextSecondary,
+                MinimalActionIconButton(
                     onClick = {
                         clipboard.setText(AnnotatedString(message.content))
                         copied = true
                     }
-                )
-
-                ActionGlassChip(
-                    icon = {
+                ) {
+                    if (copied) {
                         Icon(
-                            imageVector = if (isSpeakingThis) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                            contentDescription = strings.listen,
-                            tint = if (isSpeakingThis) MidoColors.PurpleAccent else MidoColors.TextSecondary,
-                            modifier = Modifier.size(14.dp)
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = strings.copied,
+                            tint = MidoColors.SuccessGreen,
+                            modifier = Modifier.size(18.dp)
                         )
-                    },
-                    label = if (isSpeakingThis) strings.stopListen else strings.listen,
-                    labelColor = if (isSpeakingThis) MidoColors.PurpleAccent else MidoColors.TextSecondary,
-                    onClick = onToggleSpeak
-                )
+                    } else {
+                        MidoCopyDualIcon(
+                            tint = MidoColors.TextSecondary,
+                            iconSize = 18.dp
+                        )
+                    }
+                }
+
+                MinimalActionIconButton(
+                    onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, message.content)
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, strings.shareAction))
+                    }
+                ) {
+                    MidoShareUpIcon(
+                        tint = MidoColors.TextSecondary,
+                        iconSize = 18.dp
+                    )
+                }
+
+                MinimalActionIconButton(onClick = onToggleSpeak) {
+                    if (isSpeakingThis) {
+                        Icon(
+                            imageVector = Icons.Rounded.Stop,
+                            contentDescription = strings.stopListen,
+                            tint = MidoColors.PurpleAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        MidoPlayOutlineIcon(
+                            tint = MidoColors.TextSecondary,
+                            iconSize = 18.dp
+                        )
+                    }
+                }
+
+                MinimalActionIconButton(
+                    onClick = { feedbackVote = if (feedbackVote == 1) 0 else 1 }
+                ) {
+                    Icon(
+                        imageVector = if (feedbackVote == 1) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                        contentDescription = strings.helpfulAction,
+                        tint = if (feedbackVote == 1) MidoColors.PurpleAccent else MidoColors.TextSecondary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+
+                MinimalActionIconButton(
+                    onClick = { feedbackVote = if (feedbackVote == -1) 0 else -1 }
+                ) {
+                    Icon(
+                        imageVector = if (feedbackVote == -1) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
+                        contentDescription = strings.notHelpfulAction,
+                        tint = if (feedbackVote == -1) MidoColors.ErrorRed else MidoColors.TextSecondary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
 
                 if (isLastAssistant) {
-                    ActionGlassChip(
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = strings.regenerate,
-                                tint = MidoColors.TextSecondary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        },
-                        label = strings.regenerate,
-                        labelColor = MidoColors.TextSecondary,
-                        onClick = onRegenerate
-                    )
+                    MinimalActionIconButton(onClick = onRegenerate) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = strings.regenerate,
+                            tint = MidoColors.TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -334,30 +419,16 @@ private fun AssistantMessageItem(
 }
 
 @Composable
-private fun ActionGlassChip(
-    icon: @Composable () -> Unit,
-    label: String,
-    labelColor: Color,
-    onClick: () -> Unit
+private fun MinimalActionIconButton(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
 ) {
-    Row(
+    Box(
         modifier = Modifier
-            .liquidGlassSurface(
-                shape = RoundedCornerShape(12.dp),
-                tintColor = Color(0xFF141418),
-                baseAlpha = 0.65f,
-                borderWidth = 0.75.dp
-            )
-            .liquidGlassClickable(RoundedCornerShape(12.dp), onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .size(32.dp)
+            .liquidGlassClickable(CircleShape, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        icon()
-        Text(
-            text = label,
-            color = labelColor,
-            fontSize = 11.5.sp
-        )
+        content()
     }
 }

@@ -1,12 +1,17 @@
 package com.mido.ai.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,8 +33,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -49,7 +60,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -58,10 +72,14 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import coil3.compose.AsyncImage
 import com.mido.ai.BuildConfig
+import com.mido.ai.data.local.AiAgentMode
+import com.mido.ai.data.local.AiPersona
 import com.mido.ai.data.local.AppFontStyle
 import com.mido.ai.data.local.AppSettings
+import com.mido.ai.data.local.CompletionSoundMode
 import com.mido.ai.data.local.SettingsManager
 import com.mido.ai.data.remote.AiProvider
 import com.mido.ai.data.remote.CloudSyncManager
@@ -81,6 +99,7 @@ import com.mido.ai.ui.components.MidoChevronStartIcon
 import com.mido.ai.ui.components.MidoCustomizeSlidersIcon
 import com.mido.ai.ui.components.MidoGearIcon
 import com.mido.ai.ui.components.MidoGlobeSearchIcon
+import com.mido.ai.ui.components.MidoHapticPhoneIcon
 import com.mido.ai.ui.components.MidoInfoCircleIcon
 import com.mido.ai.ui.components.MidoLanguageIcon
 import com.mido.ai.ui.components.MidoLockIcon
@@ -91,18 +110,26 @@ import com.mido.ai.ui.components.MidoStorageIcon
 import com.mido.ai.ui.components.MidoUsageMonitorIcon
 import com.mido.ai.ui.components.MidoVoiceWaveIcon
 import com.mido.ai.ui.components.WhatsNewDialog
+import com.mido.ai.ui.theme.AppAccentColor
+import com.mido.ai.ui.theme.AppColorMode
+import com.mido.ai.ui.theme.AppLanguage
 import com.mido.ai.ui.theme.AppStrings
+import com.mido.ai.ui.theme.GlassDropdownPopover
+import com.mido.ai.ui.theme.GlassPopoverOption
 import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
 import com.mido.ai.ui.theme.liquidGlassClickable
 import com.mido.ai.ui.theme.liquidGlassSurface
 import com.mido.ai.update.UpdateState
+import com.mido.ai.util.CompletionNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 enum class SettingsPage {
     MAIN,
+    PROFILE,
     ACCOUNT,
     CUSTOMIZE,
     USAGE,
@@ -114,6 +141,7 @@ enum class SettingsPage {
 
     fun localizedTitle(s: AppStrings): String = when (this) {
         MAIN -> s.pageMain
+        PROFILE -> s.profilePageTitle
         ACCOUNT -> s.pageAccount
         CUSTOMIZE -> s.pageCustomize
         USAGE -> s.pageUsage
@@ -124,9 +152,6 @@ enum class SettingsPage {
         UPDATES -> s.pageUpdates
     }
 }
-
-private val GlassCardBg = Color(0xFF15151C)
-private val CircleHeaderBg = Color(0xFF1B1B22)
 
 @Composable
 fun SettingsScreen(
@@ -204,6 +229,47 @@ fun SettingsScreen(
         }
     }
 
+    val soundPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                val res = settingsManager.importCustomSoundFromUri(uri)
+                withContext(Dispatchers.Main) {
+                    res.fold(
+                        onSuccess = { name ->
+                            Toast.makeText(context, strings.completionCustomSoundPicked(name), Toast.LENGTH_SHORT).show()
+                        },
+                        onFailure = { err ->
+                            Toast.makeText(context, err.localizedMessage ?: strings.bannerAttachFileError, Toast.LENGTH_LONG).show()
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    val notifyPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            settingsManager.setCompletionNotifyEnabled(true)
+        }
+    }
+
+    if (currentPage == SettingsPage.PROFILE) {
+        ProfileScreen(
+            settings = settings,
+            settingsManager = settingsManager,
+            cloudSyncManager = cloudSyncManager,
+            cloudUser = cloudUser,
+            isRtl = isRtl,
+            onBack = { navigateBack() },
+            modifier = modifier
+        )
+        return
+    }
+
     LaunchedEffect(updateState) {
         when (updateState) {
             is UpdateState.UpToDate -> {
@@ -223,7 +289,7 @@ fun SettingsScreen(
         AppFontStyle.SYSTEM_DEFAULT -> strings.currentFontSystem
         AppFontStyle.CUSTOM_FILE -> settings.customFontName.ifBlank { strings.currentFontCustom }
     }
-    val bgColor = if (settings.oledPureBlack) MidoColors.OledBlack else MidoColors.SoftBlack
+    val bgColor = MidoColors.ScaffoldBg
 
     Column(
         modifier = modifier
@@ -279,9 +345,10 @@ fun SettingsScreen(
                     isRtl = isRtl,
                     cloudUser = cloudUser,
                     activeFontLabel = activeFontLabel,
+                    onSelectLanguage = { settingsManager.setLanguage(it) },
                     onNavigate = ::navigateTo,
-                    onOpenLanguage = { showLanguageDialog = true },
-                    onOpenFontPicker = { showFontPickerDialog = true },
+                    onOpenLanguage = { navigateTo(SettingsPage.GENERAL) },
+                    onOpenFontPicker = { navigateTo(SettingsPage.GENERAL) },
                     onOpenMemory = { showMemoryDialog = true },
                     onOpenPersona = { showPersonaDialog = true },
                     onOpenAgentMode = { showAgentModeDialog = true },
@@ -335,9 +402,22 @@ fun SettingsScreen(
                     activeFontLabel = activeFontLabel,
                     onOpenProviders = { navigateTo(SettingsPage.PROVIDERS) },
                     onOpenMemory = { showMemoryDialog = true },
-                    onOpenPersona = { showPersonaDialog = true },
-                    onOpenAgentMode = { showAgentModeDialog = true },
-                    onOpenFontPicker = { showFontPickerDialog = true },
+                    onSelectPersona = { settingsManager.setPersona(it) },
+                    onSelectAgentMode = { settingsManager.setAgentMode(it) },
+                    onSelectFontStyle = { settingsManager.setFontStyle(it) },
+                    onPickCustomFont = {
+                        fontPickerLauncher.launch(
+                            arrayOf(
+                                "font/ttf",
+                                "font/otf",
+                                "font/sfnt",
+                                "application/x-font-ttf",
+                                "application/x-font-opentype",
+                                "application/font-sfnt",
+                                "application/octet-stream"
+                            )
+                        )
+                    },
                     onToggleOled = { settingsManager.setOledPureBlack(!settings.oledPureBlack) },
                     onOpenUpdates = { navigateTo(SettingsPage.UPDATES) }
                 )
@@ -349,63 +429,47 @@ fun SettingsScreen(
                     onOpenProviders = { navigateTo(SettingsPage.PROVIDERS) }
                 )
 
-                SettingsPage.GENERAL -> {
-                    GroupedGlassCard {
-                        MinimalActionRow(
-                            icon = { MidoLanguageIcon(iconSize = 22.dp) },
-                            title = strings.languageTitle,
-                            valueText = settings.language.nativeName,
-                            valueColor = MidoColors.PurpleAccent,
-                            isRtl = isRtl,
-                            onClick = { showLanguageDialog = true }
+                SettingsPage.GENERAL -> GeneralSettingsContent(
+                    settings = settings,
+                    isRtl = isRtl,
+                    activeFontLabel = activeFontLabel,
+                    settingsManager = settingsManager,
+                    onOpenProfile = { navigateTo(SettingsPage.PROFILE) },
+                    onPickCustomFont = {
+                        fontPickerLauncher.launch(
+                            arrayOf(
+                                "font/ttf",
+                                "font/otf",
+                                "font/sfnt",
+                                "application/x-font-ttf",
+                                "application/x-font-opentype",
+                                "application/font-sfnt",
+                                "application/octet-stream"
+                            )
                         )
-                        CardDivider()
-                        SettingsToggleRow(
-                            icon = { MidoGearIcon(iconSize = 22.dp) },
-                            title = strings.oledBlackTitle,
-                            checked = settings.oledPureBlack,
-                            onCheckedChange = { settingsManager.setOledPureBlack(it) }
-                        )
-                        CardDivider()
-                        MinimalActionRow(
-                            icon = { BadgeFontPurple(iconSize = 22.dp) },
-                            title = strings.appFontTitle,
-                            valueText = activeFontLabel,
-                            isRtl = isRtl,
-                            onClick = { showFontPickerDialog = true }
-                        )
-                        CardDivider()
-                        SettingsToggleRow(
-                            icon = { MidoGlobeSearchIcon(iconSize = 21.dp) },
-                            title = strings.autoDeepSearchTitle,
-                            subtitle = strings.autoDeepSearchSub,
-                            checked = settings.autoDeepSearch,
-                            onCheckedChange = { settingsManager.setAutoDeepSearch(it) }
-                        )
-                        CardDivider()
-                        SettingsToggleRow(
-                            icon = { MidoSparkAnalyzeIcon(iconSize = 21.dp) },
-                            title = strings.autoMemoryTitle,
-                            subtitle = strings.autoMemorySub,
-                            checked = settings.autoMemory,
-                            onCheckedChange = { settingsManager.setAutoMemory(it) }
-                        )
-                        CardDivider()
-                        SettingsToggleRow(
-                            icon = { MidoCustomizeSlidersIcon(iconSize = 21.dp) },
-                            title = strings.autoSwitchProvidersTitle,
-                            checked = settings.autoFallback,
-                            onCheckedChange = { settingsManager.setAutoFallback(it) }
-                        )
-                        CardDivider()
-                        SettingsToggleRow(
-                            icon = { MidoInfoCircleIcon(iconSize = 21.dp) },
-                            title = strings.hapticGlassTitle,
-                            checked = settings.hapticGlassEnabled,
-                            onCheckedChange = { settingsManager.setHapticGlassEnabled(it) }
-                        )
+                    },
+                    onPickCustomSound = {
+                        soundPickerLauncher.launch(arrayOf("audio/*"))
+                    },
+                    onToggleNotifications = { enabled ->
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (!granted) {
+                                notifyPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                settingsManager.setCompletionNotifyEnabled(true)
+                            }
+                        } else {
+                            settingsManager.setCompletionNotifyEnabled(enabled)
+                        }
+                    },
+                    onPreviewSound = {
+                        CompletionNotifier.playCompletionSound(context, settings, settingsManager)
                     }
-                }
+                )
 
                 SettingsPage.VOICE -> {
                     GroupedGlassCard {
@@ -538,7 +602,7 @@ fun SettingsScreen(
                     .imePadding()
                     .padding(horizontal = 16.dp, vertical = 10.dp)
                     .height(50.dp)
-                    .liquidGlassSurface(CircleShape, tintColor = Color(0xFF191922))
+                    .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface)
             ) {
                 Row(
                     modifier = Modifier
@@ -643,7 +707,7 @@ fun SettingsScreen(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            containerColor = Color(0xFF14141A),
+            containerColor = MidoColors.GlassPopoverBg,
             titleContentColor = MidoColors.TextPrimary,
             textContentColor = MidoColors.TextSecondary,
             title = { Text(strings.storageClearConfirmTitle, fontWeight = FontWeight.Bold) },
@@ -740,6 +804,7 @@ private fun MainSettingsContent(
     isRtl: Boolean,
     cloudUser: CloudUserProfile?,
     activeFontLabel: String,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onNavigate: (SettingsPage) -> Unit,
     onOpenLanguage: () -> Unit,
     onOpenFontPicker: () -> Unit,
@@ -752,8 +817,74 @@ private fun MainSettingsContent(
     val strings = LocalAppStrings.current
     val q = searchQuery.trim()
     val personaTitle = strings.personaLabels[settings.persona.id] ?: settings.persona.labelAr
+    var showLangPopover by remember { mutableStateOf(false) }
 
     if (q.isEmpty()) {
+        // Profile Header Card (taps straight to Claude-style Profile Screen)
+        GroupedGlassCard {
+            val customAvatarFile = settings.profileAvatarPath
+                .takeIf { !settings.profileAvatarCleared && it.isNotBlank() }
+                ?.let(::File)
+                ?.takeIf { it.isFile }
+            val cloudPhoto = cloudUser?.photoUrl
+                ?.takeIf { !settings.profileAvatarCleared && it.isNotBlank() }
+            val displayTitle = settings.profileNickname.ifBlank {
+                settings.profileFullName.ifBlank { cloudUser?.displayName.orEmpty() }
+            }.ifBlank { strings.profilePageTitle }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassClickable(RoundedCornerShape(24.dp)) { onNavigate(SettingsPage.PROFILE) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(MidoColors.CapsuleSurface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        customAvatarFile != null -> AsyncImage(
+                            model = customAvatarFile,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        cloudPhoto != null -> AsyncImage(
+                            model = cloudPhoto,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        else -> {
+                            val initials = displayTitle.take(2)
+                            Text(initials, color = MidoColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayTitle,
+                        color = MidoColors.TextPrimary,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = strings.profilePageTitle,
+                        color = MidoColors.TextSecondary,
+                        fontSize = 12.5.sp
+                    )
+                }
+                MidoChevronStartIcon(tint = MidoColors.TextSecondary, iconSize = 17.dp, isRtl = isRtl)
+            }
+        }
+
         GroupedGlassCard {
             MinimalActionRow(
                 icon = { MidoShieldCheckIcon(iconSize = 21.dp) },
@@ -764,19 +895,31 @@ private fun MainSettingsContent(
                 onClick = { onNavigate(SettingsPage.ACCOUNT) }
             )
             CardDivider()
-            MinimalActionRow(
-                icon = { MidoLanguageIcon(iconSize = 21.dp) },
-                title = strings.languageTitle,
-                valueText = settings.language.nativeName,
-                valueColor = MidoColors.PurpleAccent,
-                isRtl = isRtl,
-                onClick = onOpenLanguage
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                MinimalActionRow(
+                    icon = { MidoLanguageIcon(iconSize = 21.dp) },
+                    title = strings.languageTitle,
+                    valueText = settings.language.nativeName,
+                    valueColor = MidoColors.PurpleAccent,
+                    isRtl = isRtl,
+                    onClick = { showLangPopover = true }
+                )
+                GlassDropdownPopover(
+                    expanded = showLangPopover,
+                    options = AppLanguage.entries.map { lang ->
+                        GlassPopoverOption(value = lang, label = lang.nativeName)
+                    },
+                    selectedValue = settings.language,
+                    onSelect = onSelectLanguage,
+                    onDismiss = { showLangPopover = false },
+                    alignment = Alignment.TopEnd
+                )
+            }
             CardDivider()
             MinimalActionRow(
                 icon = { MidoGearIcon(iconSize = 21.dp) },
                 title = strings.navGeneral,
-                valueText = activeFontLabel,
+                valueText = strings.accentColorLabels[settings.accentColor.id] ?: "",
                 isRtl = isRtl,
                 onClick = { onNavigate(SettingsPage.GENERAL) }
             )
@@ -829,14 +972,18 @@ private fun MainSettingsContent(
     }
 
     val searchItems = listOf(
+        Triple(strings.profilePageTitle, "profile name nickname avatar photo بروفيل اسم صورة شخصي") { onNavigate(SettingsPage.PROFILE) },
         Triple(strings.navAccount, "account google email cloud sync حساب جوجل تسجيل دخول مزامنة") { onNavigate(SettingsPage.ACCOUNT) },
+        Triple(strings.accentColorTitle, "accent color theme purple blue لون التمييز الوان") { onNavigate(SettingsPage.GENERAL) },
+        Triple(strings.colorModeTitle, "color mode light dark system مظهر فاتح داكن") { onNavigate(SettingsPage.GENERAL) },
+        Triple(strings.hapticFeedbackLabel, "haptic vibration اهتزاز لمسي") { onNavigate(SettingsPage.GENERAL) },
+        Triple(strings.completionNotifyTitle, "notification sound summary اشعار صوت انتهاء") { onNavigate(SettingsPage.GENERAL) },
         Triple(strings.languageTitle, "language arabic english لغة عربي انجليزي") { onOpenLanguage() },
         Triple(strings.navCustomize, "customize persona memory تخصيص شخصية ذاكرة") { onNavigate(SettingsPage.CUSTOMIZE) },
         Triple(strings.agentModeDialogTitle, "agent deep search analysis بحث عميق تحليل") { onOpenAgentMode() },
         Triple("${strings.appFontTitle} ($activeFontLabel)", "font ttf otf خط") { onOpenFontPicker() },
         Triple(strings.memoryDialogTitle, "memory system prompt ذاكرة تعليمات") { onOpenMemory() },
         Triple("${strings.personaDialogTitle} ($personaTitle)", "persona شخصية احترافي مبرمج") { onOpenPersona() },
-        Triple(strings.oledBlackTitle, "oled dark black theme اسود مظهر") { onNavigate(SettingsPage.GENERAL) },
         Triple(strings.navUsage, "usage quota limits استخدام حدود") { onNavigate(SettingsPage.USAGE) },
         Triple(strings.navVoice, "voice mic speech صوت ميكروفون") { onNavigate(SettingsPage.VOICE) },
         Triple(strings.navStorage, "storage history clear delete تخزين سجل مسح") { onNavigate(SettingsPage.STORAGE) },
@@ -873,6 +1020,508 @@ private fun MainSettingsContent(
 }
 
 @Composable
+private fun GeneralSettingsContent(
+    settings: AppSettings,
+    isRtl: Boolean,
+    activeFontLabel: String,
+    settingsManager: SettingsManager,
+    onOpenProfile: () -> Unit,
+    onPickCustomFont: () -> Unit,
+    onPickCustomSound: () -> Unit,
+    onToggleNotifications: (Boolean) -> Unit,
+    onPreviewSound: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val context = LocalContext.current
+    var showAccentPopover by remember { mutableStateOf(false) }
+    var showLangPopover by remember { mutableStateOf(false) }
+    var showFontPopover by remember { mutableStateOf(false) }
+    var showSoundPopover by remember { mutableStateOf(false) }
+
+    // 1. Visual Appearance Card (Light / Dark / System mini-cards + Font style)
+    Text(
+        text = strings.colorModeTitle,
+        color = MidoColors.TextSecondary,
+        fontSize = 13.5.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(horizontal = 6.dp)
+    )
+
+    GroupedGlassCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DarkMode,
+                    contentDescription = null,
+                    tint = MidoColors.TextPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = strings.colorModeTitle,
+                    color = MidoColors.TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ColorModePreviewCard(
+                    mode = AppColorMode.LIGHT,
+                    label = strings.colorModeLight,
+                    selected = settings.colorMode == AppColorMode.LIGHT,
+                    onClick = { settingsManager.setColorMode(AppColorMode.LIGHT) },
+                    modifier = Modifier.weight(1f)
+                )
+                ColorModePreviewCard(
+                    mode = AppColorMode.DARK,
+                    label = strings.colorModeDark,
+                    selected = settings.colorMode == AppColorMode.DARK,
+                    onClick = { settingsManager.setColorMode(AppColorMode.DARK) },
+                    modifier = Modifier.weight(1f)
+                )
+                ColorModePreviewCard(
+                    mode = AppColorMode.SYSTEM,
+                    label = strings.colorModeSystem,
+                    selected = settings.colorMode == AppColorMode.SYSTEM,
+                    onClick = { settingsManager.setColorMode(AppColorMode.SYSTEM) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        CardDivider()
+
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassClickable(RoundedCornerShape(14.dp)) { showFontPopover = true }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.TextFields,
+                    contentDescription = null,
+                    tint = MidoColors.TextPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(strings.fontStyleRowTitle, color = MidoColors.TextPrimary, fontSize = 15.sp)
+                    Text(activeFontLabel, color = MidoColors.TextSecondary, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(
+                    imageVector = if (showFontPopover) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MidoColors.TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            GlassDropdownPopover(
+                expanded = showFontPopover,
+                options = listOf(
+                    GlassPopoverOption(AppFontStyle.IBM_PLEX_ARABIC, strings.fontStyleLabels["ibm_plex"] ?: "IBM Plex"),
+                    GlassPopoverOption(AppFontStyle.SYSTEM_DEFAULT, strings.fontStyleLabels["system"] ?: "System"),
+                    GlassPopoverOption(AppFontStyle.CUSTOM_FILE, strings.fontImportBtn)
+                ),
+                selectedValue = settings.fontStyle,
+                onSelect = { style ->
+                    if (style == AppFontStyle.CUSTOM_FILE && settings.customFontPath.isBlank()) {
+                        onPickCustomFont()
+                    } else if (style == AppFontStyle.CUSTOM_FILE) {
+                        onPickCustomFont()
+                    } else {
+                        settingsManager.setFontStyle(style)
+                    }
+                },
+                onDismiss = { showFontPopover = false },
+                alignment = Alignment.TopEnd,
+                minWidth = 236.dp
+            )
+        }
+
+        if (settings.colorMode != AppColorMode.LIGHT) {
+            CardDivider()
+            SettingsToggleRow(
+                icon = { BadgeOledThemeDark(iconSize = 20.dp) },
+                title = strings.oledBlackTitle,
+                checked = settings.oledPureBlack,
+                onCheckedChange = { settingsManager.setOledPureBlack(it) }
+            )
+        }
+    }
+
+    // 2. Calm Icon-Less Settings Capsule (Accent Color 10-dot popover + Nickname + Language popover)
+    GroupedGlassCard {
+        // Accent Color row with colored dot & inline 10-color Frosted Popover
+        Box(modifier = Modifier.fillMaxWidth()) {
+            val activeAccentLabel = strings.accentColorLabels[settings.accentColor.id] ?: settings.accentColor.id
+            CalmPopoverRow(
+                title = strings.accentColorTitle,
+                valueText = activeAccentLabel,
+                dotColor = settings.accentColor.swatchColor,
+                expanded = showAccentPopover,
+                onClick = { showAccentPopover = true }
+            )
+
+            GlassDropdownPopover(
+                expanded = showAccentPopover,
+                options = AppAccentColor.entries.map { accent ->
+                    GlassPopoverOption(
+                        value = accent,
+                        label = strings.accentColorLabels[accent.id] ?: accent.id,
+                        dotColor = accent.swatchColor
+                    )
+                },
+                selectedValue = settings.accentColor,
+                onSelect = { settingsManager.setAccentColor(it) },
+                onDismiss = { showAccentPopover = false },
+                alignment = Alignment.TopEnd,
+                minWidth = 210.dp
+            )
+        }
+
+        CardDivider()
+
+        // Preferred Nickname shortcut -> Profile
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassClickable(RoundedCornerShape(14.dp), onClick = onOpenProfile)
+                .padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = strings.profileNicknameLabel,
+                color = MidoColors.TextPrimary,
+                fontSize = 15.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = settings.profileNickname.ifBlank { strings.profileNicknamePlaceholder },
+                    color = MidoColors.TextSecondary,
+                    fontSize = 13.5.sp
+                )
+                MidoChevronStartIcon(tint = MidoColors.TextSecondary, iconSize = 16.dp, isRtl = isRtl)
+            }
+        }
+
+        CardDivider()
+
+        // App Language row with inline Frosted Popover
+        Box(modifier = Modifier.fillMaxWidth()) {
+            CalmPopoverRow(
+                title = strings.languageTitle,
+                valueText = settings.language.nativeName,
+                dotColor = null,
+                expanded = showLangPopover,
+                onClick = { showLangPopover = true }
+            )
+
+            GlassDropdownPopover(
+                expanded = showLangPopover,
+                options = AppLanguage.entries.map { lang ->
+                    GlassPopoverOption(value = lang, label = lang.nativeName)
+                },
+                selectedValue = settings.language,
+                onSelect = { settingsManager.setLanguage(it) },
+                onDismiss = { showLangPopover = false },
+                alignment = Alignment.TopEnd
+            )
+        }
+    }
+
+    // 3. Haptic Feedback Card (Vibrating phone icon matching reference)
+    GroupedGlassCard {
+        SettingsToggleRow(
+            icon = { MidoHapticPhoneIcon(tint = MidoColors.TextPrimary, iconSize = 21.dp) },
+            title = strings.hapticFeedbackLabel,
+            subtitle = strings.hapticFeedbackSub,
+            checked = settings.hapticGlassEnabled,
+            onCheckedChange = { settingsManager.setHapticGlassEnabled(it) }
+        )
+    }
+
+    // 4. Completion Notification & Alternating Sound (#3 & #4) Card
+    Text(
+        text = strings.completionSectionTitle,
+        color = MidoColors.TextSecondary,
+        fontSize = 13.5.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(horizontal = 6.dp)
+    )
+
+    GroupedGlassCard {
+        SettingsToggleRow(
+            icon = { MidoBellIcon(tint = MidoColors.TextPrimary, iconSize = 21.dp) },
+            title = strings.completionNotifyTitle,
+            subtitle = strings.completionNotifySub,
+            checked = settings.completionNotifyEnabled,
+            onCheckedChange = onToggleNotifications
+        )
+
+        CardDivider()
+
+        Box(modifier = Modifier.fillMaxWidth()) {
+            val activeSoundLabel = if (settings.completionSoundMode == CompletionSoundMode.CUSTOM && settings.customSoundName.isNotBlank()) {
+                settings.customSoundName
+            } else {
+                strings.completionSoundLabels[settings.completionSoundMode.id] ?: settings.completionSoundMode.id
+            }
+
+            MinimalActionRow(
+                icon = { Icon(Icons.Rounded.AudioFile, contentDescription = null, tint = MidoColors.TextPrimary, modifier = Modifier.size(21.dp)) },
+                title = strings.completionSoundTitle,
+                valueText = activeSoundLabel,
+                valueColor = MidoColors.PurpleAccent,
+                isRtl = isRtl,
+                onClick = { showSoundPopover = true }
+            )
+
+            GlassDropdownPopover(
+                expanded = showSoundPopover,
+                options = listOf(
+                    GlassPopoverOption(CompletionSoundMode.ALTERNATING, strings.completionSoundLabels["alternating"] ?: "Alternating"),
+                    GlassPopoverOption(CompletionSoundMode.MARIMBA, strings.completionSoundLabels["marimba"] ?: "Marimba #3"),
+                    GlassPopoverOption(CompletionSoundMode.VELVET, strings.completionSoundLabels["velvet"] ?: "Velvet #4"),
+                    GlassPopoverOption(CompletionSoundMode.CUSTOM, strings.completionPickSoundBtn),
+                    GlassPopoverOption(CompletionSoundMode.OFF, strings.completionSoundLabels["off"] ?: "Silent")
+                ),
+                selectedValue = settings.completionSoundMode,
+                onSelect = { chosen ->
+                    if (chosen == CompletionSoundMode.CUSTOM) {
+                        onPickCustomSound()
+                    } else {
+                        settingsManager.setCompletionSoundMode(chosen)
+                        if (chosen != CompletionSoundMode.OFF) {
+                            CompletionNotifier.playCompletionSound(
+                                context = context,
+                                settings = settings.copy(completionSoundMode = chosen),
+                                settingsManager = settingsManager,
+                                previewSpecificMode = chosen
+                            )
+                        }
+                    }
+                },
+                onDismiss = { showSoundPopover = false },
+                alignment = Alignment.TopEnd,
+                minWidth = 240.dp
+            )
+        }
+
+        CardDivider()
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface)
+                    .liquidGlassClickable(CircleShape, onClick = onPreviewSound)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.PlayArrow, null, tint = MidoColors.PurpleAccent, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(strings.completionTestSoundBtn, color = MidoColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface)
+                    .liquidGlassClickable(CircleShape, onClick = onPickCustomSound)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.AudioFile, null, tint = MidoColors.TextSecondary, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(strings.completionPickSoundBtn, color = MidoColors.TextPrimary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+
+    // 5. Intelligent Features
+    GroupedGlassCard {
+        SettingsToggleRow(
+            icon = { MidoGlobeSearchIcon(iconSize = 21.dp) },
+            title = strings.autoDeepSearchTitle,
+            subtitle = strings.autoDeepSearchSub,
+            checked = settings.autoDeepSearch,
+            onCheckedChange = { settingsManager.setAutoDeepSearch(it) }
+        )
+        CardDivider()
+        SettingsToggleRow(
+            icon = { MidoSparkAnalyzeIcon(iconSize = 21.dp) },
+            title = strings.autoMemoryTitle,
+            subtitle = strings.autoMemorySub,
+            checked = settings.autoMemory,
+            onCheckedChange = { settingsManager.setAutoMemory(it) }
+        )
+        CardDivider()
+        SettingsToggleRow(
+            icon = { MidoCustomizeSlidersIcon(iconSize = 21.dp) },
+            title = strings.autoSwitchProvidersTitle,
+            checked = settings.autoFallback,
+            onCheckedChange = { settingsManager.setAutoFallback(it) }
+        )
+    }
+}
+
+@Composable
+private fun ColorModePreviewCard(
+    mode: AppColorMode,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = MidoColors.PurpleAccent
+    val borderColor = if (selected) accent else MidoColors.BorderSubtle
+    val borderWidth = if (selected) 2.dp else 1.dp
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .border(borderWidth, borderColor, RoundedCornerShape(14.dp))
+                .liquidGlassClickable(RoundedCornerShape(14.dp), onClick = onClick)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                when (mode) {
+                    AppColorMode.LIGHT -> {
+                        drawRect(Color(0xFFF6F6F9))
+                        drawRoundRect(
+                            color = Color.White,
+                            topLeft = Offset(w * 0.1f, h * 0.14f),
+                            size = Size(w * 0.8f, h * 0.72f)
+                        )
+                    }
+                    AppColorMode.DARK -> {
+                        drawRect(Color(0xFF141418))
+                        drawRoundRect(
+                            color = Color(0xFF1E1E24),
+                            topLeft = Offset(w * 0.1f, h * 0.14f),
+                            size = Size(w * 0.8f, h * 0.72f)
+                        )
+                    }
+                    AppColorMode.SYSTEM -> {
+                        val lightTri = Path().apply {
+                            moveTo(0f, 0f)
+                            lineTo(w, 0f)
+                            lineTo(0f, h)
+                            close()
+                        }
+                        val darkTri = Path().apply {
+                            moveTo(w, 0f)
+                            lineTo(w, h)
+                            lineTo(0f, h)
+                            close()
+                        }
+                        drawPath(lightTri, color = Color(0xFFF6F6F9))
+                        drawPath(darkTri, color = Color(0xFF141418))
+                    }
+                }
+
+                // Miniature skeleton lines (top start) & live Accent color dot (bottom end)
+                val lineColor = if (mode == AppColorMode.DARK) Color(0xFF5C5C68) else Color(0xFFA0A0AC)
+                drawLine(lineColor, Offset(w * 0.18f, h * 0.30f), Offset(w * 0.56f, h * 0.30f), strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(lineColor.copy(alpha = 0.7f), Offset(w * 0.18f, h * 0.44f), Offset(w * 0.42f, h * 0.44f), strokeWidth = 3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawCircle(
+                    color = if (accent == Color(0xFFF5F5F7) && mode == AppColorMode.LIGHT) Color(0xFF1C1C24) else accent,
+                    radius = 5.dp.toPx(),
+                    center = Offset(w * 0.78f, h * 0.72f)
+                )
+            }
+        }
+
+        Text(
+            text = label,
+            color = if (selected) accent else MidoColors.TextSecondary,
+            fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun CalmPopoverRow(
+    title: String,
+    valueText: String,
+    dotColor: Color?,
+    expanded: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlassClickable(RoundedCornerShape(14.dp), onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            color = MidoColors.TextPrimary,
+            fontSize = 15.sp
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (dotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(11.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                        .border(0.7.dp, MidoColors.BorderSubtle, CircleShape)
+                )
+            }
+            Text(
+                text = valueText,
+                color = MidoColors.TextSecondary,
+                fontSize = 13.5.sp
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MidoColors.TextSecondary,
+                modifier = Modifier.size(17.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun CustomizeContent(
     settings: AppSettings,
     isRtl: Boolean,
@@ -881,15 +1530,19 @@ private fun CustomizeContent(
     activeFontLabel: String,
     onOpenProviders: () -> Unit,
     onOpenMemory: () -> Unit,
-    onOpenPersona: () -> Unit,
-    onOpenAgentMode: () -> Unit,
-    onOpenFontPicker: () -> Unit,
+    onSelectPersona: (AiPersona) -> Unit,
+    onSelectAgentMode: (AiAgentMode) -> Unit,
+    onSelectFontStyle: (AppFontStyle) -> Unit,
+    onPickCustomFont: () -> Unit,
     onToggleOled: () -> Unit,
     onOpenUpdates: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val personaTitle = strings.personaLabels[settings.persona.id] ?: settings.persona.labelAr
     val agentTitle = strings.agentModeLabels[settings.agentMode.id] ?: settings.agentMode.id
+    var showPersonaPopover by remember { mutableStateOf(false) }
+    var showAgentPopover by remember { mutableStateOf(false) }
+    var showFontPopover by remember { mutableStateOf(false) }
 
     GroupedGlassCard {
         MinimalActionRow(
@@ -908,33 +1561,76 @@ private fun CustomizeContent(
             onClick = onOpenMemory
         )
         CardDivider()
-        MinimalActionRow(
-            icon = { BadgePersonaBlue(iconSize = 25.dp) },
-            title = strings.customizePersonaTitle,
-            valueText = personaTitle,
-            isRtl = isRtl,
-            onClick = onOpenPersona
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            MinimalActionRow(
+                icon = { BadgePersonaBlue(iconSize = 25.dp) },
+                title = strings.customizePersonaTitle,
+                valueText = personaTitle,
+                isRtl = isRtl,
+                onClick = { showPersonaPopover = true }
+            )
+            GlassDropdownPopover(
+                expanded = showPersonaPopover,
+                options = AiPersona.entries.map { p ->
+                    GlassPopoverOption(p, strings.personaLabels[p.id] ?: p.labelAr)
+                },
+                selectedValue = settings.persona,
+                onSelect = onSelectPersona,
+                onDismiss = { showPersonaPopover = false },
+                alignment = Alignment.TopEnd,
+                minWidth = 224.dp
+            )
+        }
         CardDivider()
-        MinimalActionRow(
-            icon = { MidoSparkAnalyzeIcon(tint = MidoColors.PurpleAccent, iconSize = 23.dp) },
-            title = strings.customizeAgentModeTitle,
-            valueText = agentTitle.substringBefore("(").trim(),
-            valueColor = MidoColors.PurpleAccent,
-            isRtl = isRtl,
-            onClick = onOpenAgentMode
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            MinimalActionRow(
+                icon = { MidoSparkAnalyzeIcon(tint = MidoColors.PurpleAccent, iconSize = 23.dp) },
+                title = strings.customizeAgentModeTitle,
+                valueText = agentTitle.substringBefore("(").trim(),
+                valueColor = MidoColors.PurpleAccent,
+                isRtl = isRtl,
+                onClick = { showAgentPopover = true }
+            )
+            GlassDropdownPopover(
+                expanded = showAgentPopover,
+                options = AiAgentMode.entries.map { mode ->
+                    GlassPopoverOption(mode, (strings.agentModeLabels[mode.id] ?: mode.id).substringBefore("(").trim())
+                },
+                selectedValue = settings.agentMode,
+                onSelect = onSelectAgentMode,
+                onDismiss = { showAgentPopover = false },
+                alignment = Alignment.TopEnd,
+                minWidth = 238.dp
+            )
+        }
     }
 
     GroupedGlassCard {
-        MinimalActionRow(
-            icon = { BadgeFontPurple(iconSize = 25.dp) },
-            title = strings.appFontTitle,
-            valueText = activeFontLabel,
-            valueColor = MidoColors.PurpleAccent,
-            isRtl = isRtl,
-            onClick = onOpenFontPicker
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            MinimalActionRow(
+                icon = { BadgeFontPurple(iconSize = 25.dp) },
+                title = strings.appFontTitle,
+                valueText = activeFontLabel,
+                valueColor = MidoColors.PurpleAccent,
+                isRtl = isRtl,
+                onClick = { showFontPopover = true }
+            )
+            GlassDropdownPopover(
+                expanded = showFontPopover,
+                options = listOf(
+                    GlassPopoverOption(AppFontStyle.IBM_PLEX_ARABIC, strings.fontStyleLabels["ibm_plex"] ?: "IBM Plex"),
+                    GlassPopoverOption(AppFontStyle.SYSTEM_DEFAULT, strings.fontStyleLabels["system"] ?: "System"),
+                    GlassPopoverOption(AppFontStyle.CUSTOM_FILE, strings.fontImportBtn)
+                ),
+                selectedValue = settings.fontStyle,
+                onSelect = { style ->
+                    if (style == AppFontStyle.CUSTOM_FILE) onPickCustomFont() else onSelectFontStyle(style)
+                },
+                onDismiss = { showFontPopover = false },
+                alignment = Alignment.TopEnd,
+                minWidth = 236.dp
+            )
+        }
         CardDivider()
         MinimalActionRow(
             icon = { BadgeOledThemeDark(iconSize = 25.dp) },
@@ -1015,14 +1711,14 @@ private fun UsageLimitsContent(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF2D2D35))
+                    .background(MidoColors.CapsuleSurface)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(remainingFraction.coerceAtLeast(0.02f))
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(Color(0xFF7D85F7))
+                        .background(MidoColors.PurpleAccent)
                 )
             }
 
@@ -1171,7 +1867,7 @@ private fun AccountSyncContent(
                             .fillMaxWidth()
                             .liquidGlassSurface(
                                 shape = RoundedCornerShape(12.dp),
-                                tintColor = Color(0xFF282012),
+                                tintColor = MidoColors.SurfaceCard,
                                 accentColor = MidoColors.WarningAmber,
                                 selected = true
                             )
@@ -1194,14 +1890,14 @@ private fun AccountSyncContent(
                         .liquidGlassClickable(CircleShape, enabled = isCloudConfigured && !isSyncing, onClick = onGoogleSignIn),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(strings.cloudGoogleBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(strings.cloudGoogleBtn, color = MidoColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(44.dp)
-                        .liquidGlassSurface(CircleShape, tintColor = Color(0xFF1E1E28))
+                        .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface)
                         .liquidGlassClickable(CircleShape, enabled = isCloudConfigured && !isSyncing, onClick = onOpenEmailAuth),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1252,7 +1948,7 @@ private fun CircleHeaderButton(
     Box(
         modifier = modifier
             .size(44.dp)
-            .liquidGlassSurface(CircleShape, tintColor = CircleHeaderBg)
+            .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface)
             .liquidGlassClickable(CircleShape, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -1267,8 +1963,8 @@ private fun GroupedGlassCard(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .liquidGlassSurface(
                 shape = RoundedCornerShape(24.dp),
-                tintColor = GlassCardBg,
-                baseAlpha = 0.80f
+                tintColor = MidoColors.SurfaceCard,
+                baseAlpha = 0.86f
             )
     ) {
         content()
@@ -1278,7 +1974,7 @@ private fun GroupedGlassCard(content: @Composable () -> Unit) {
 @Composable
 private fun CardDivider() {
     HorizontalDivider(
-        color = Color(0xFF25252E),
+        color = MidoColors.DividerSubtle,
         thickness = 0.85.dp,
         modifier = Modifier.padding(horizontal = 16.dp)
     )
@@ -1365,7 +2061,7 @@ private fun SettingsToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = MidoColors.OnAccent,
                 checkedTrackColor = MidoColors.PurpleAccent,
                 uncheckedThumbColor = MidoColors.TextSecondary,
                 uncheckedTrackColor = MidoColors.CapsuleSurface

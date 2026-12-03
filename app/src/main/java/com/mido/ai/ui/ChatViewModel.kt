@@ -11,6 +11,7 @@ import com.mido.ai.audio.AudioRecorderHelper
 import com.mido.ai.audio.TtsManager
 import com.mido.ai.data.local.AiAgentMode
 import com.mido.ai.data.local.AppSettings
+import com.mido.ai.data.local.CompletionSoundMode
 import com.mido.ai.data.local.ConversationEntity
 import com.mido.ai.data.local.MessageEntity
 import com.mido.ai.data.local.ReasoningEffort
@@ -27,13 +28,18 @@ import com.mido.ai.ui.theme.stringsFor
 import com.mido.ai.update.AppUpdater
 import com.mido.ai.update.UpdateState
 import com.mido.ai.util.AttachmentHelper
+import com.mido.ai.util.CompletionNotifier
+import com.mido.ai.util.ImagePinComment
 import com.mido.ai.util.PendingAttachment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -111,6 +117,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _postUpdateChangelog = MutableStateFlow<String?>(null)
     val postUpdateChangelog: StateFlow<String?> = _postUpdateChangelog.asStateFlow()
 
+    /** Emits `false` for soft streaming micro-ticks and `true` for completion confirm haptic. */
+    private val _streamingHapticEvent = MutableSharedFlow<Boolean>(extraBufferCapacity = 8)
+    val streamingHapticEvent: SharedFlow<Boolean> = _streamingHapticEvent.asSharedFlow()
+
+    data class QueuedChatMessage(
+        val id: Long,
+        val content: String,
+        val attachment: PendingAttachment? = null
+    )
+
+    private val _queuedMessages = MutableStateFlow<List<QueuedChatMessage>>(emptyList())
+    val queuedMessages: StateFlow<List<QueuedChatMessage>> = _queuedMessages.asStateFlow()
+
+    private var nextQueueSeqId = 1L
     private var streamJob: Job? = null
     private var ephemeralConversationId: Long? = null
 
@@ -253,6 +273,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         cleanupEphemeralIfNeeded()
         _currentConversationId.value = null
         _pendingAttachment.value = null
+        _queuedMessages.value = emptyList()
         _statusBanner.value = null
     }
 
@@ -263,6 +284,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             cleanupEphemeralIfNeeded()
         }
         _currentConversationId.value = conversationId
+        _queuedMessages.value = emptyList()
         _statusBanner.value = null
     }
 
@@ -323,6 +345,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _pendingAttachment.value = null
     }
 
+    fun updateEditedImageAttachment(
+        editedPath: String,
+        pins: List<ImagePinComment>,
+        originalSourcePath: String? = null
+    ) {
+        val current = _pendingAttachment.value
+        val displayName = current?.takeIf { it.type == PendingAttachment.Type.IMAGE }?.displayName ?: "Edited_Image.jpg"
+        val orig = originalSourcePath ?: current?.originalImagePath ?: current?.localImagePath ?: editedPath
+        _pendingAttachment.value = PendingAttachment(
+            type = PendingAttachment.Type.IMAGE,
+            displayName = displayName,
+            localImagePath = editedPath,
+            originalImagePath = orig,
+            imagePins = pins
+        )
+    }
+
     fun startVoiceRecording() {
         val s = currentStrings()
         ttsManager.stop()
@@ -372,21 +411,52 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _statusBanner.value = null
     }
 
-    fun sendMessage(overridePrompt: String? = null) {
-        if (_isStreaming.value) return
+    fun removeQueuedMessage(queueId: Long) {
+        _queuedMessages.value = _queuedMessages.value.filterNot { it.id == queueId }
+    }
 
+    fun clearQueuedMessages() {
+        _queuedMessages.value = emptyList()
+    }
+
+    fun sendMessage(overridePrompt: String? = null) {
         val s = currentStrings()
-        val textToSend = (overridePrompt ?: _inputText.value).trim()
+        val typedText = (overridePrompt ?: _inputText.value).trim()
         val attachment = _pendingAttachment.value
+        val pinNotes = attachment?.imagePins
+            ?.filter { it.comment.isNotBlank() }
+            ?.takeIf { it.isNotEmpty() }
+            ?.joinToString("\n") { pin ->
+                if (settings.value.language == AppLanguage.ARABIC) {
+                    "النقطة رقم (${pin.number}): ${pin.comment.trim()}"
+                } else {
+                    "Pin #${pin.number}: ${pin.comment.trim()}"
+                }
+            }
+        val textToSend = when {
+            typedText.isNotBlank() && pinNotes != null -> "$typedText\n\n$pinNotes"
+            pinNotes != null -> pinNotes
+            else -> typedText
+        }
         if (textToSend.isBlank() && attachment == null) return
 
-        val currentSettings = settings.value
         if (overridePrompt == null) {
             _inputText.value = ""
             _pendingAttachment.value = null
         }
         _statusBanner.value = null
         ttsManager.stop()
+
+        if (_isStreaming.value) {
+            _queuedMessages.value = _queuedMessages.value + QueuedChatMessage(
+                id = nextQueueSeqId++,
+                content = textToSend,
+                attachment = attachment
+            )
+            return
+        }
+
+        val currentSettings = settings.value
 
         viewModelScope.launch {
             val now = System.currentTimeMillis()
@@ -470,6 +540,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val contentBuilder = StringBuilder()
             val thinkingBuilder = StringBuilder()
             var lastDbSyncTime = 0L
+            var lastStreamHapticTime = 0L
+
+            fun emitStreamTickIfDue() {
+                if (!settings.value.hapticGlassEnabled) return
+                val now = System.currentTimeMillis()
+                if (now - lastStreamHapticTime >= 115L) {
+                    lastStreamHapticTime = now
+                    _streamingHapticEvent.tryEmit(false)
+                }
+            }
 
             suspend fun flushToDb(force: Boolean = false, isError: Boolean = false) {
                 val now = System.currentTimeMillis()
@@ -514,6 +594,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 var pendingSelfSearchQuery: String? = null
                 val prefixCheckBuffer = StringBuilder()
                 var prefixReleased = webBundle != null || !currentSettings.autoDeepSearch
+                var finishedCleanly = false
 
                 suspend fun runStreamPass(activeBundle: WebSearchBundle?): String? {
                     contentBuilder.clear()
@@ -536,6 +617,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
                             is StreamEvent.ThinkingDelta -> {
                                 thinkingBuilder.append(event.text)
+                                emitStreamTickIfDue()
                                 flushToDb(force = false)
                             }
 
@@ -558,10 +640,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                         prefixReleased = true
                                         contentBuilder.append(prefixCheckBuffer)
                                         prefixCheckBuffer.clear()
+                                        emitStreamTickIfDue()
                                         flushToDb(force = false)
                                     }
                                 } else {
                                     contentBuilder.append(event.text)
+                                    emitStreamTickIfDue()
                                     flushToDb(force = false)
                                 }
                             }
@@ -629,6 +713,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 if (currentSettings.autoSpeakReplies && contentBuilder.isNotEmpty()) {
                                     ttsManager.speakOrToggle(assistantMsgId, contentBuilder.toString())
                                 }
+                                val finalReply = contentBuilder.toString()
+                                finishedCleanly = true
+                                if (finalReply.isNotBlank()) {
+                                    _streamingHapticEvent.tryEmit(true)
+                                    val queueHasMore = _queuedMessages.value.isNotEmpty()
+                                    if (!queueHasMore && currentSettings.completionSoundMode != CompletionSoundMode.OFF) {
+                                        CompletionNotifier.playCompletionSound(
+                                            context = app,
+                                            settings = currentSettings,
+                                            settingsManager = settingsManager
+                                        )
+                                    }
+                                    if (currentSettings.completionNotifyEnabled) {
+                                        viewModelScope.launch {
+                                            val shortSummary = aiClient.generateUltraShortSummary(
+                                                userPrompt = latestUserPrompt,
+                                                reply = finalReply,
+                                                settings = currentSettings
+                                            )
+                                            CompletionNotifier.showCompletionNotification(
+                                                context = app,
+                                                title = s.completionNotifyReadyTitle,
+                                                shortSummary = shortSummary
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
                             is StreamEvent.Failed -> {
@@ -662,9 +773,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     runStreamPass(fallbackBundle)
                 }
+
+                if (finishedCleanly && _queuedMessages.value.isNotEmpty()) {
+                    val nextQueued = _queuedMessages.value.first()
+                    _queuedMessages.value = _queuedMessages.value.drop(1)
+                    _isSearchingWeb.value = false
+                    _isStreaming.value = false
+                    streamJob = null
+
+                    dao.insertMessage(
+                        MessageEntity(
+                            conversationId = conversationId,
+                            role = "user",
+                            content = nextQueued.content,
+                            imagePath = nextQueued.attachment?.localImagePath,
+                            attachmentName = nextQueued.attachment?.takeIf { !it.extractedText.isNullOrBlank() }?.displayName,
+                            attachmentText = nextQueued.attachment?.extractedText,
+                            timestamp = System.currentTimeMillis()
+                        )
+                    )
+                    launchAssistantStream(conversationId)
+                }
             } finally {
-                _isSearchingWeb.value = false
-                _isStreaming.value = false
+                if (streamJob === kotlin.coroutines.coroutineContext[Job]) {
+                    _isSearchingWeb.value = false
+                    _isStreaming.value = false
+                    streamJob = null
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ package com.mido.ai.util
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -9,7 +10,9 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.pdf.PdfRenderer
+import androidx.core.content.FileProvider
 import android.media.ExifInterface
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -30,11 +33,20 @@ import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.zip.ZipInputStream
 
+data class ImagePinComment(
+    val number: Int,
+    val xNorm: Float,
+    val yNorm: Float,
+    val comment: String
+)
+
 data class PendingAttachment(
     val type: Type,
     val displayName: String,
     val localImagePath: String? = null,
-    val extractedText: String? = null
+    val extractedText: String? = null,
+    val originalImagePath: String? = null,
+    val imagePins: List<ImagePinComment> = emptyList()
 ) {
     enum class Type { IMAGE, VIDEO, FILE }
 }
@@ -134,7 +146,8 @@ object AttachmentHelper {
             PendingAttachment(
                 type = PendingAttachment.Type.IMAGE,
                 displayName = name,
-                localImagePath = outFile.absolutePath
+                localImagePath = outFile.absolutePath,
+                originalImagePath = outFile.absolutePath
             )
         } catch (_: Exception) {
             null
@@ -781,6 +794,129 @@ object AttachmentHelper {
             Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
         } catch (_: Exception) {
             bitmap
+        }
+    }
+
+    fun renderEditedAndPinnedImage(
+        context: Context,
+        sourcePath: String,
+        cropLeft: Float = 0f,
+        cropTop: Float = 0f,
+        cropRight: Float = 1f,
+        cropBottom: Float = 1f,
+        rotationDegrees: Int = 0,
+        pins: List<ImagePinComment> = emptyList(),
+        accentArgb: Int = Color.rgb(168, 85, 247),
+        onAccentArgb: Int = Color.WHITE
+    ): String? {
+        return try {
+            val raw = BitmapFactory.decodeFile(sourcePath) ?: return null
+            val rotated = if (rotationDegrees % 360 != 0) {
+                val matrix = Matrix().apply { postRotate((rotationDegrees % 360).toFloat()) }
+                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
+                    if (it !== raw) raw.recycle()
+                }
+            } else {
+                raw
+            }
+
+            val l = (cropLeft.coerceIn(0f, 0.95f) * rotated.width).toInt()
+            val t = (cropTop.coerceIn(0f, 0.95f) * rotated.height).toInt()
+            val r = (cropRight.coerceIn(cropLeft + 0.05f, 1f) * rotated.width).toInt()
+            val b = (cropBottom.coerceIn(cropTop + 0.05f, 1f) * rotated.height).toInt()
+            val cw = (r - l).coerceAtLeast(16)
+            val ch = (b - t).coerceAtLeast(16)
+
+            val cropped = if (l > 0 || t > 0 || cw < rotated.width || ch < rotated.height) {
+                Bitmap.createBitmap(rotated, l, t, cw, ch).also {
+                    if (it !== rotated) rotated.recycle()
+                }
+            } else {
+                rotated
+            }
+
+            val scaled = scaleDown(cropped, MAX_IMAGE_DIM).also {
+                if (it !== cropped) cropped.recycle()
+            }
+
+            val finalBitmap = if (pins.isNotEmpty()) {
+                val mutable = scaled.copy(Bitmap.Config.ARGB_8888, true)
+                if (mutable !== scaled) scaled.recycle()
+                val canvas = Canvas(mutable)
+                val minSide = minOf(mutable.width, mutable.height).toFloat().coerceAtLeast(200f)
+                val badgeRadius = (minSide * 0.038f).coerceIn(20f, 44f)
+
+                val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(140, 0, 0, 0)
+                    style = Paint.Style.FILL
+                }
+                val outerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    style = Paint.Style.FILL
+                }
+                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accentArgb
+                    style = Paint.Style.FILL
+                }
+                val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = onAccentArgb
+                    textAlign = Paint.Align.CENTER
+                    textSize = badgeRadius * 1.15f
+                    typeface = Typeface.DEFAULT_BOLD
+                }
+
+                pins.forEachIndexed { idx, pin ->
+                    val cx = pin.xNorm.coerceIn(0.02f, 0.98f) * mutable.width
+                    val cy = pin.yNorm.coerceIn(0.02f, 0.98f) * mutable.height
+                    canvas.drawCircle(cx, cy + badgeRadius * 0.14f, badgeRadius * 1.18f, shadowPaint)
+                    canvas.drawCircle(cx, cy, badgeRadius * 1.15f, outerRingPaint)
+                    canvas.drawCircle(cx, cy, badgeRadius, fillPaint)
+                    val label = (idx + 1).toString()
+                    val yOffset = -(textPaint.descent() + textPaint.ascent()) / 2f
+                    canvas.drawText(label, cx, cy + yOffset, textPaint)
+                }
+                mutable
+            } else {
+                scaled
+            }
+
+            val dir = File(context.filesDir, "attachments").apply { mkdirs() }
+            val outFile = File(dir, "edited_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(outFile).use { fos ->
+                finalBitmap.compress(Bitmap.CompressFormat.JPEG, 90, fos)
+            }
+            finalBitmap.recycle()
+            outFile.absolutePath
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun createArtifactShareIntent(
+        context: Context,
+        fileName: String,
+        content: String
+    ): Intent? {
+        return try {
+            val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "artifact.txt" }
+            val dir = File(context.filesDir, "exports").apply { mkdirs() }
+            val outFile = File(dir, safeName)
+            outFile.writeText(content, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+            val mime = when (safeName.substringAfterLast('.', "").lowercase(Locale.US)) {
+                "html", "htm" -> "text/html"
+                "json" -> "application/json"
+                "py", "kt", "js", "ts", "css", "md", "txt", "csv" -> "text/plain"
+                else -> "application/octet-stream"
+            }
+            Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, safeName)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

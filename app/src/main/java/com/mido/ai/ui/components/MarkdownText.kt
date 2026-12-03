@@ -1,6 +1,9 @@
 package com.mido.ai.ui.components
 
+import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -48,6 +55,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -57,6 +65,7 @@ import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
 import com.mido.ai.ui.theme.liquidGlassClickable
 import com.mido.ai.ui.theme.liquidGlassSurface
+import com.mido.ai.util.AttachmentHelper
 import kotlinx.coroutines.delay
 
 private sealed class MdBlock {
@@ -74,7 +83,7 @@ fun MarkdownText(
     markdown: String,
     modifier: Modifier = Modifier,
     textColor: Color = MidoColors.TextPrimary,
-    onRunCode: ((language: String, code: String) -> Unit)? = null
+    onRunCode: ((language: String, code: String, title: String) -> Unit)? = null
 ) {
     val blocks = remember(markdown) { parseMarkdownBlocks(markdown) }
     val strings = LocalAppStrings.current
@@ -88,8 +97,10 @@ fun MarkdownText(
                     }
 
                     is MdBlock.ParagraphBlock -> {
-                        val annotated = remember(block.text, textColor) {
-                            renderInlineText(block.text, textColor)
+                        val accent = MidoColors.PurpleAccent
+                        val isDark = MidoColors.IsDarkTheme
+                        val annotated = remember(block.text, textColor, accent, isDark) {
+                            renderInlineText(block.text, textColor, accent, isDark)
                         }
                         Text(
                             text = annotated,
@@ -104,8 +115,10 @@ fun MarkdownText(
 
                     is MdBlock.ListItemBlock -> {
                         val startIndent = (block.indentLevel * 12).dp
-                        val annotated = remember(block.text, textColor) {
-                            renderInlineText(block.text, textColor)
+                        val accent = MidoColors.PurpleAccent
+                        val isDark = MidoColors.IsDarkTheme
+                        val annotated = remember(block.text, textColor, accent, isDark) {
+                            renderInlineText(block.text, textColor, accent, isDark)
                         }
                         Row(
                             modifier = Modifier
@@ -134,15 +147,19 @@ fun MarkdownText(
                     }
 
                     is MdBlock.QuoteBlock -> {
+                        val accent = MidoColors.PurpleAccent
+                        val isDark = MidoColors.IsDarkTheme
                         val combined = remember(block.lines) { block.lines.joinToString("\n") }
-                        val annotated = remember(combined) { renderInlineText(combined, MidoColors.TextSecondary) }
+                        val annotated = remember(combined, accent, isDark) {
+                            renderInlineText(combined, MidoColors.TextSecondary, accent, isDark)
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .liquidGlassSurface(
                                     shape = RoundedCornerShape(12.dp),
-                                    tintColor = Color(0xFF15151C),
-                                    baseAlpha = 0.78f
+                                    tintColor = MidoColors.SurfaceCard,
+                                    baseAlpha = 0.85f
                                 )
                                 .height(IntrinsicSize.Min)
                         ) {
@@ -174,22 +191,34 @@ fun MarkdownText(
 
                     is MdBlock.DividerBlock -> {
                         HorizontalDivider(
-                            color = Color(0xFF2B2B34),
+                            color = MidoColors.DividerSubtle,
                             thickness = 1.dp,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }
 
                     is MdBlock.CodeBlock -> {
-                        CodeCard(
-                            language = block.language,
-                            code = block.code,
-                            genericCodeLabel = strings.codeGenericLabel,
-                            copyLabel = strings.copy,
-                            copiedLabel = strings.copied,
-                            runLabel = strings.runProject,
-                            onRunCode = onRunCode
-                        )
+                        val meta = remember(block.language, block.code) {
+                            parseArtifactMeta(block.language, block.code)
+                        }
+                        if (meta.renderAsArtifactCard && onRunCode != null) {
+                            ArtifactFileCard(
+                                meta = meta,
+                                code = block.code,
+                                onOpenViewer = { onRunCode(meta.language, block.code, meta.title) }
+                            )
+                        } else {
+                            CodeCard(
+                                language = meta.language,
+                                code = block.code,
+                                title = meta.title,
+                                genericCodeLabel = strings.codeGenericLabel,
+                                copyLabel = strings.copy,
+                                copiedLabel = strings.copied,
+                                runLabel = strings.runProject,
+                                onRunCode = onRunCode
+                            )
+                        }
                     }
                 }
             }
@@ -205,7 +234,11 @@ private fun HeadingSection(level: Int, text: String, textColor: Color) {
         3 -> 14.5.sp to 2.dp
         else -> 14.sp to 1.dp
     }
-    val annotated = remember(text, textColor) { renderInlineText(text, textColor) }
+    val accent = MidoColors.PurpleAccent
+    val isDark = MidoColors.IsDarkTheme
+    val annotated = remember(text, textColor, accent, isDark) {
+        renderInlineText(text, textColor, accent, isDark)
+    }
 
     Column(
         modifier = Modifier
@@ -250,8 +283,8 @@ private fun MarkdownTableCard(
             .fillMaxWidth()
             .liquidGlassSurface(
                 shape = RoundedCornerShape(16.dp),
-                tintColor = Color(0xFF131319),
-                baseAlpha = 0.85f
+                tintColor = MidoColors.SurfaceCard,
+                baseAlpha = 0.88f
             )
     ) {
         Column(
@@ -269,18 +302,22 @@ private fun MarkdownTableCard(
                     TableCell(
                         text = cellText,
                         width = colWidths[cIdx],
-                        textColor = Color.White,
+                        textColor = MidoColors.TextPrimary,
                         isHeader = true,
                         showTrailingDivider = cIdx < colCount - 1
                     )
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF2F2F3B), thickness = 1.dp)
+            HorizontalDivider(color = MidoColors.DividerSubtle, thickness = 1.dp)
 
             // Data Rows
             rows.forEachIndexed { rIdx, rowCells ->
-                val rowTint = if (rIdx % 2 == 1) Color(0xFF191921).copy(alpha = 0.72f) else Color.Transparent
+                val rowTint = if (rIdx % 2 == 1) {
+                    (if (MidoColors.IsDarkTheme) Color(0xFF1A1A22) else Color(0xFFF1F1F7)).copy(alpha = 0.72f)
+                } else {
+                    Color.Transparent
+                }
                 Row(
                     modifier = Modifier
                         .background(rowTint)
@@ -298,7 +335,7 @@ private fun MarkdownTableCard(
                     }
                 }
                 if (rIdx < rows.lastIndex) {
-                    HorizontalDivider(color = Color(0xFF24242D), thickness = 0.75.dp)
+                    HorizontalDivider(color = MidoColors.DividerSubtle.copy(alpha = 0.7f), thickness = 0.75.dp)
                 }
             }
         }
@@ -313,7 +350,11 @@ private fun TableCell(
     isHeader: Boolean,
     showTrailingDivider: Boolean
 ) {
-    val annotated = remember(text, textColor) { renderInlineText(text, textColor) }
+    val accent = MidoColors.PurpleAccent
+    val isDark = MidoColors.IsDarkTheme
+    val annotated = remember(text, textColor, accent, isDark) {
+        renderInlineText(text, textColor, accent, isDark)
+    }
     Row(
         modifier = Modifier
             .width(width)
@@ -338,7 +379,173 @@ private fun TableCell(
                 modifier = Modifier
                     .width(0.8.dp)
                     .fillMaxHeight()
-                    .background(Color(0xFF2A2A35))
+                    .background(MidoColors.DividerSubtle)
+            )
+        }
+    }
+}
+
+private data class ArtifactMeta(
+    val language: String,
+    val title: String,
+    val extBadge: String,
+    val isDocument: Boolean,
+    val isMiscData: Boolean,
+    val lineCount: Int,
+    val renderAsArtifactCard: Boolean
+)
+
+private fun parseArtifactMeta(rawFenceHeader: String, code: String): ArtifactMeta {
+    val trimmedHeader = rawFenceHeader.trim()
+    val explicitFile = Regex("""(?:title=|file=)?["']?([A-Za-z0-9._-]+\.[A-Za-z0-9]{1,6})["']?""")
+        .find(trimmedHeader)?.groupValues?.getOrNull(1)
+    val baseLang = trimmedHeader.substringBefore(':').substringBefore(' ').trim().lowercase()
+    val inferredExt = explicitFile?.substringAfterLast('.', "")?.lowercase().orEmpty()
+    val effectiveLang = when {
+        baseLang.isNotBlank() -> baseLang
+        inferredExt.isNotBlank() -> inferredExt
+        else -> "txt"
+    }
+    val lines = code.lines()
+    val lineCount = lines.size
+    val firstCommentName = lines.take(2).firstNotNullOfOrNull { line ->
+        Regex("""^\s*(?:#|//|<!--)\s*([A-Za-z0-9._-]+\.[A-Za-z0-9]{1,6})""").find(line)?.groupValues?.getOrNull(1)
+    }
+    val chosenFile = explicitFile ?: firstCommentName
+    val displayTitle = if (chosenFile != null) {
+        chosenFile.substringBeforeLast('.')
+            .replace('_', ' ')
+            .replace('-', ' ')
+            .replaceFirstChar { it.uppercaseChar() }
+    } else {
+        when (effectiveLang) {
+            "python", "py" -> "Python Script"
+            "html", "htm" -> "Web App"
+            "svg" -> "Vector Graphic"
+            "javascript", "js" -> "JavaScript"
+            "typescript", "ts" -> "TypeScript"
+            "css" -> "Stylesheet"
+            "kotlin", "kt" -> "Kotlin Code"
+            "java" -> "Java Class"
+            "json" -> "JSON Data"
+            "txt", "text" -> "Document"
+            "markdown", "md" -> "Markdown Note"
+            "csv" -> "CSV Table"
+            else -> effectiveLang.uppercase().ifBlank { "File" }
+        }
+    }
+    val extBadge = when (effectiveLang) {
+        "python" -> "PY"
+        "kotlin" -> "KT"
+        "javascript" -> "JS"
+        "typescript" -> "TS"
+        "markdown" -> "MD"
+        else -> effectiveLang.uppercase().ifBlank { "TXT" }
+    }
+    val isDoc = effectiveLang in setOf("txt", "text", "md", "markdown", "csv", "log")
+    val isMisc = effectiveLang in setOf("json", "yaml", "yml", "xml", "toml", "ini", "env")
+    val isWeb = isRunnableWebLanguage(effectiveLang)
+    val asCard = chosenFile != null || isWeb || lineCount >= 6
+
+    return ArtifactMeta(
+        language = effectiveLang,
+        title = displayTitle,
+        extBadge = extBadge,
+        isDocument = isDoc,
+        isMiscData = isMisc,
+        lineCount = lineCount,
+        renderAsArtifactCard = asCard
+    )
+}
+
+@Composable
+private fun ArtifactFileCard(
+    meta: ArtifactMeta,
+    code: String,
+    onOpenViewer: () -> Unit
+) {
+    val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val isDark = MidoColors.IsDarkTheme
+
+    val (badgeBg, iconTint) = when {
+        meta.isDocument -> (if (isDark) Color(0xFF0A2A4F) else Color(0xFFE7F1FD)) to Color(0xFF38BDF8)
+        meta.isMiscData -> (if (isDark) Color(0xFF23232B) else Color(0xFFEAEAF2)) to MidoColors.TextSecondary
+        else -> (if (isDark) Color(0xFF3C2008) else Color(0xFFFEF1E4)) to Color(0xFFF59E0B)
+    }
+
+    val categoryLabel = when {
+        meta.isDocument -> strings.artifactDocType
+        meta.isMiscData -> strings.artifactFileType
+        else -> strings.artifactCodeType
+    }
+
+    val exportFileName = remember(meta.title, meta.language) {
+        suggestArtifactFileName(meta.title, meta.language)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MidoColors.SurfaceCard)
+            .border(1.dp, MidoColors.BorderSubtle, RoundedCornerShape(16.dp))
+            .liquidGlassClickable(RoundedCornerShape(16.dp), onClick = onOpenViewer)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(badgeBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = when {
+                    meta.isDocument -> Icons.Outlined.Description
+                    meta.isMiscData -> Icons.Rounded.InsertDriveFile
+                    else -> Icons.Rounded.Code
+                },
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = meta.title,
+                color = MidoColors.TextPrimary,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$categoryLabel · ${meta.extBadge} · ${strings.artifactLinesCount(meta.lineCount)}",
+                color = MidoColors.TextSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .liquidGlassClickable(RoundedCornerShape(10.dp)) {
+                    val intent = AttachmentHelper.createArtifactShareIntent(context, exportFileName, code)
+                    if (intent != null) {
+                        context.startActivity(Intent.createChooser(intent, strings.artifactSaveAction))
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            MidoShareUpIcon(
+                tint = MidoColors.TextSecondary,
+                iconSize = 19.dp
             )
         }
     }
@@ -348,11 +555,12 @@ private fun TableCell(
 private fun CodeCard(
     language: String,
     code: String,
+    title: String = "",
     genericCodeLabel: String,
     copyLabel: String,
     copiedLabel: String,
     runLabel: String,
-    onRunCode: ((language: String, code: String) -> Unit)?
+    onRunCode: ((language: String, code: String, title: String) -> Unit)?
 ) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
@@ -406,7 +614,7 @@ private fun CodeCard(
                                     selected = true
                                 )
                                 .liquidGlassClickable(RoundedCornerShape(9.dp)) {
-                                    onRunCode(language, code)
+                                    onRunCode(language, code, title)
                                 }
                                 .padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -650,13 +858,23 @@ private fun splitTableCells(line: String): List<String> {
     return t.split('|').map { it.trim() }
 }
 
-private fun renderInlineText(text: String, baseColor: Color): AnnotatedString {
+private fun renderInlineText(
+    text: String,
+    baseColor: Color,
+    accentColor: Color = MidoColors.PurpleAccent,
+    isDarkTheme: Boolean = MidoColors.IsDarkTheme
+): AnnotatedString {
     return buildAnnotatedString {
-        appendInlineFormatting(text, baseColor)
+        appendInlineFormatting(text, baseColor, accentColor, isDarkTheme)
     }
 }
 
-private fun AnnotatedString.Builder.appendInlineFormatting(line: String, baseColor: Color) {
+private fun AnnotatedString.Builder.appendInlineFormatting(
+    line: String,
+    baseColor: Color,
+    accentColor: Color,
+    isDarkTheme: Boolean
+) {
     var i = 0
     while (i < line.length) {
         when {
@@ -674,7 +892,7 @@ private fun AnnotatedString.Builder.appendInlineFormatting(line: String, baseCol
                                     url = url,
                                     styles = TextLinkStyles(
                                         style = SpanStyle(
-                                            color = MidoColors.PurpleAccent,
+                                            color = accentColor,
                                             textDecoration = TextDecoration.Underline,
                                             fontWeight = FontWeight.Medium
                                         )
@@ -696,7 +914,7 @@ private fun AnnotatedString.Builder.appendInlineFormatting(line: String, baseCol
                 val end = line.indexOf("***", i + 3)
                 if (end != -1) {
                     pushStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic, color = baseColor))
-                    appendInlineFormatting(line.substring(i + 3, end), baseColor)
+                    appendInlineFormatting(line.substring(i + 3, end), baseColor, accentColor, isDarkTheme)
                     pop()
                     i = end + 3
                 } else {
@@ -709,7 +927,7 @@ private fun AnnotatedString.Builder.appendInlineFormatting(line: String, baseCol
                 val end = line.indexOf("**", i + 2)
                 if (end != -1) {
                     pushStyle(SpanStyle(fontWeight = FontWeight.Bold, color = baseColor))
-                    appendInlineFormatting(line.substring(i + 2, end), baseColor)
+                    appendInlineFormatting(line.substring(i + 2, end), baseColor, accentColor, isDarkTheme)
                     pop()
                     i = end + 2
                 } else {
@@ -722,7 +940,7 @@ private fun AnnotatedString.Builder.appendInlineFormatting(line: String, baseCol
                 val end = line.indexOf("~~", i + 2)
                 if (end != -1) {
                     pushStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = MidoColors.TextSecondary))
-                    appendInlineFormatting(line.substring(i + 2, end), MidoColors.TextSecondary)
+                    appendInlineFormatting(line.substring(i + 2, end), MidoColors.TextSecondary, accentColor, isDarkTheme)
                     pop()
                     i = end + 2
                 } else {
@@ -737,9 +955,9 @@ private fun AnnotatedString.Builder.appendInlineFormatting(line: String, baseCol
                     pushStyle(
                         SpanStyle(
                             fontFamily = FontFamily.Monospace,
-                            background = Color(0xFF282834),
-                            color = Color(0xFFE9D5FF),
-                            fontSize = 13.5.sp
+                            background = if (isDarkTheme) Color(0xFF282834) else Color(0xFFE9E9F2),
+                            color = if (isDarkTheme) Color(0xFFE9D5FF) else Color(0xFF3F2B7A),
+                            fontSize = 13.sp
                         )
                     )
                     append(" ${line.substring(i + 1, end)} ")
@@ -772,7 +990,7 @@ private fun AnnotatedString.Builder.appendInlineFormatting(line: String, baseCol
     }
 }
 
-private fun highlightCodeSyntax(code: String): AnnotatedString {
+fun highlightCodeSyntax(code: String): AnnotatedString {
     val keywordColor = Color(0xFFC084FC)
     val stringColor = Color(0xFF6EE7B7)
     val commentColor = Color(0xFF71717A)

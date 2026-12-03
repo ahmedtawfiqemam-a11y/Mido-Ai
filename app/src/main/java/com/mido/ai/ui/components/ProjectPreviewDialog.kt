@@ -24,14 +24,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Terminal
@@ -47,37 +53,52 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.FileProvider
 import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
 import com.mido.ai.ui.theme.liquidGlassClickable
 import com.mido.ai.ui.theme.liquidGlassSurface
-import java.io.File
+import com.mido.ai.util.AttachmentHelper
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun ProjectPreviewDialog(
     language: String,
     code: String,
+    title: String = "",
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    val isWebRunnable = remember(language) { isRunnableWebLanguage(language) }
+    var showSourceCode by remember(language, code) { mutableStateOf(!isWebRunnable) }
     var desktopMode by remember { mutableStateOf(false) }
     var showConsole by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
+    var copiedCode by remember { mutableStateOf(false) }
     val consoleLogs = remember { mutableStateListOf<String>() }
 
-    val wrappedHtml = remember(language, code, desktopMode) {
-        buildRunnableHtml(language = language, rawCode = code, desktopViewport = desktopMode)
+    val wrappedHtml = remember(language, code, desktopMode, isWebRunnable) {
+        if (isWebRunnable) {
+            buildRunnableHtml(language = language, rawCode = code, desktopViewport = desktopMode)
+        } else {
+            ""
+        }
+    }
+    val exportFileName = remember(title, language) {
+        suggestArtifactFileName(title, language)
     }
 
     Dialog(
@@ -91,7 +112,7 @@ fun ProjectPreviewDialog(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Top Liquid Glass Sandbox Toolbar
+            // Top Liquid Glass Toolbar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -115,165 +136,219 @@ fun ProjectPreviewDialog(
                 }
 
                 Text(
-                    text = strings.sandboxTitle,
+                    text = title.ifBlank { if (isWebRunnable) strings.sandboxTitle else exportFileName },
                     color = MidoColors.TextPrimary,
-                    fontSize = 15.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
 
-                // Mobile / Desktop toggle
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .liquidGlassSurface(CircleShape, selected = desktopMode)
-                        .liquidGlassClickable(CircleShape) { desktopMode = !desktopMode },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (desktopMode) Icons.Rounded.DesktopWindows else Icons.Rounded.PhoneAndroid,
-                        contentDescription = if (desktopMode) strings.sandboxDesktopView else strings.sandboxMobileView,
-                        tint = if (desktopMode) MidoColors.PurpleAccent else MidoColors.TextPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                if (isWebRunnable) {
+                    // Toggle Live Preview vs Source Code
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .liquidGlassSurface(CircleShape, selected = showSourceCode)
+                            .liquidGlassClickable(CircleShape) { showSourceCode = !showSourceCode },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (showSourceCode) Icons.Rounded.PlayArrow else Icons.Rounded.Code,
+                            contentDescription = null,
+                            tint = if (showSourceCode) MidoColors.PurpleAccent else MidoColors.TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    if (!showSourceCode) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .liquidGlassSurface(CircleShape, selected = desktopMode)
+                                .liquidGlassClickable(CircleShape) { desktopMode = !desktopMode },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (desktopMode) Icons.Rounded.DesktopWindows else Icons.Rounded.PhoneAndroid,
+                                contentDescription = if (desktopMode) strings.sandboxDesktopView else strings.sandboxMobileView,
+                                tint = if (desktopMode) MidoColors.PurpleAccent else MidoColors.TextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .liquidGlassSurface(CircleShape, selected = showConsole)
+                                .liquidGlassClickable(CircleShape) { showConsole = !showConsole },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Terminal,
+                                contentDescription = strings.sandboxConsole,
+                                tint = if (showConsole) MidoColors.PurpleAccent else MidoColors.TextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .liquidGlassSurface(CircleShape)
+                                .liquidGlassClickable(CircleShape) {
+                                    consoleLogs.clear()
+                                    reloadKey++
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = strings.sandboxRefresh,
+                                tint = MidoColors.TextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
 
-                // Console Log toggle
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .liquidGlassSurface(CircleShape, selected = showConsole)
-                        .liquidGlassClickable(CircleShape) { showConsole = !showConsole },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Terminal,
-                        contentDescription = strings.sandboxConsole,
-                        tint = if (showConsole) MidoColors.PurpleAccent else MidoColors.TextPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                // Share runnable HTML file
+                // Copy code
                 Box(
                     modifier = Modifier
                         .size(38.dp)
                         .liquidGlassSurface(CircleShape)
                         .liquidGlassClickable(CircleShape) {
-                            runCatching {
-                                val outDir = File(context.cacheDir, "sandbox").apply { mkdirs() }
-                                val outFile = File(outDir, "MidoAi_Project_${System.currentTimeMillis()}.html")
-                                outFile.writeText(wrappedHtml, Charsets.UTF_8)
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    outFile
-                                )
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/html"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(intent, strings.sandboxShareHtml))
+                            clipboard.setText(AnnotatedString(code))
+                            copiedCode = true
+                            Toast.makeText(context, strings.copied, Toast.LENGTH_SHORT).show()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (copiedCode) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                        contentDescription = strings.copy,
+                        tint = if (copiedCode) MidoColors.SuccessGreen else MidoColors.TextPrimary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+
+                // Share / Export file
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .liquidGlassSurface(CircleShape)
+                        .liquidGlassClickable(CircleShape) {
+                            val exportContent = if (isWebRunnable && !showSourceCode) wrappedHtml else code
+                            val intent = AttachmentHelper.createArtifactShareIntent(context, exportFileName, exportContent)
+                            if (intent != null) {
+                                context.startActivity(Intent.createChooser(intent, strings.artifactSaveAction))
                             }
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Share,
-                        contentDescription = strings.sandboxShareHtml,
+                        contentDescription = strings.artifactSaveAction,
                         tint = MidoColors.TextPrimary,
                         modifier = Modifier.size(17.dp)
                     )
                 }
-
-                // Reload
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .liquidGlassSurface(CircleShape)
-                        .liquidGlassClickable(CircleShape) {
-                            consoleLogs.clear()
-                            reloadKey++
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = strings.sandboxRefresh,
-                        tint = MidoColors.TextPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
             }
 
-            // Live WebView Sandbox Area
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
-                    .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = Color(0xFF101014))
-            ) {
-                AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            setBackgroundColor(android.graphics.Color.parseColor("#0B0B0F"))
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.allowFileAccess = false
-                            settings.allowContentAccess = false
-                            settings.loadWithOverviewMode = true
-                            settings.useWideViewPort = true
-                            settings.builtInZoomControls = true
-                            settings.displayZoomControls = false
-                            settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView?,
-                                    request: WebResourceRequest?
-                                ): Boolean {
-                                    val url = request?.url?.toString().orEmpty()
-                                    if (url.startsWith("http://") || url.startsWith("https://")) {
-                                        runCatching {
-                                            ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            if (showSourceCode || !isWebRunnable) {
+                // Scrollable Source / Artifact Code Reader
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = MidoColors.CodeBlockBg, baseAlpha = 0.96f)
+                ) {
+                    SelectionContainer {
+                        Text(
+                            text = remember(code) { highlightCodeSyntax(code) },
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.5.sp,
+                            lineHeight = 19.sp,
+                            color = Color(0xFFEAEAF0),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .horizontalScroll(rememberScrollState())
+                                .padding(14.dp)
+                        )
+                    }
+                }
+            } else {
+                // Live WebView Sandbox Area
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                        .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = Color(0xFF101014))
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                setBackgroundColor(android.graphics.Color.parseColor("#0B0B0F"))
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.loadWithOverviewMode = true
+                                settings.useWideViewPort = true
+                                settings.builtInZoomControls = true
+                                settings.displayZoomControls = false
+                                settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: WebResourceRequest?
+                                    ): Boolean {
+                                        val url = request?.url?.toString().orEmpty()
+                                        if (url.startsWith("http://") || url.startsWith("https://")) {
+                                            runCatching {
+                                                ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                                            }
+                                            return true
+                                        }
+                                        return false
+                                    }
+                                }
+                                webChromeClient = object : WebChromeClient() {
+                                    override fun onConsoleMessage(msg: ConsoleMessage?): Boolean {
+                                        if (msg != null) {
+                                            val prefix = when (msg.messageLevel()) {
+                                                ConsoleMessage.MessageLevel.ERROR -> "[ERR]"
+                                                ConsoleMessage.MessageLevel.WARNING -> "[WARN]"
+                                                else -> "[LOG]"
+                                            }
+                                            consoleLogs.add("$prefix ${msg.message()}")
+                                            if (consoleLogs.size > 80) consoleLogs.removeAt(0)
                                         }
                                         return true
                                     }
-                                    return false
                                 }
                             }
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onConsoleMessage(msg: ConsoleMessage?): Boolean {
-                                    if (msg != null) {
-                                        val prefix = when (msg.messageLevel()) {
-                                            ConsoleMessage.MessageLevel.ERROR -> "[ERR]"
-                                            ConsoleMessage.MessageLevel.WARNING -> "[WARN]"
-                                            else -> "[LOG]"
-                                        }
-                                        consoleLogs.add("$prefix ${msg.message()}")
-                                        if (consoleLogs.size > 80) consoleLogs.removeAt(0)
-                                    }
-                                    return true
-                                }
+                        },
+                        update = { webView ->
+                            val tagKey = "$reloadKey:${wrappedHtml.hashCode()}"
+                            if (webView.tag != tagKey) {
+                                webView.tag = tagKey
+                                webView.loadDataWithBaseURL(
+                                    "https://mido-ai.local/",
+                                    wrappedHtml,
+                                    "text/html",
+                                    "utf-8",
+                                    null
+                                )
                             }
-                        }
-                    },
-                    update = { webView ->
-                        val tagKey = "$reloadKey:${wrappedHtml.hashCode()}"
-                        if (webView.tag != tagKey) {
-                            webView.tag = tagKey
-                            webView.loadDataWithBaseURL(
-                                "https://mido-ai.local/",
-                                wrappedHtml,
-                                "text/html",
-                                "utf-8",
-                                null
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
 
             // Optional Console Drawer + Termux Launcher Footer
@@ -444,4 +519,33 @@ private fun buildRunnableHtml(
           </script>
         </body></html>
     """.trimIndent()
+}
+
+fun suggestArtifactFileName(title: String, language: String): String {
+    val cleanTitle = title.trim()
+        .removePrefix("#").removePrefix("//").trim()
+        .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+    val ext = when (language.trim().lowercase()) {
+        "python", "py" -> "py"
+        "kotlin", "kt" -> "kt"
+        "javascript", "js" -> "js"
+        "typescript", "ts" -> "ts"
+        "html", "htm" -> "html"
+        "css" -> "css"
+        "json" -> "json"
+        "svg" -> "svg"
+        "markdown", "md" -> "md"
+        "bash", "sh", "shell" -> "sh"
+        "java" -> "java"
+        "sql" -> "sql"
+        "xml" -> "xml"
+        "yaml", "yml" -> "yml"
+        "csv" -> "csv"
+        else -> "txt"
+    }
+    return when {
+        cleanTitle.contains('.') && cleanTitle.substringAfterLast('.').length in 1..6 -> cleanTitle
+        cleanTitle.isNotBlank() -> "${cleanTitle}.$ext"
+        else -> "mido_file.$ext"
+    }
 }
