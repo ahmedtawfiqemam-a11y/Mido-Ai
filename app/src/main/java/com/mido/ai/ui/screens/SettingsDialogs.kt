@@ -5,8 +5,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,19 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -45,10 +41,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mido.ai.BuildConfig
+import com.mido.ai.data.local.AiAgentMode
 import com.mido.ai.data.local.AiPersona
 import com.mido.ai.data.local.AppFontStyle
 import com.mido.ai.data.remote.AiProvider
+import com.mido.ai.ui.theme.AppLanguage
+import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
+import com.mido.ai.ui.theme.liquidGlassClickable
+import com.mido.ai.ui.theme.liquidGlassSurface
 import kotlinx.coroutines.launch
 
 @Composable
@@ -60,46 +61,52 @@ internal fun ApiKeyEditorDialog(
     onTestSuspending: suspend () -> Result<String>,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var keysInput by remember { mutableStateOf(existingUserKeys) }
     var testing by remember { mutableStateOf(false) }
     var testStatus by remember { mutableStateOf<String?>(null) }
+    var testSuccess by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = {
-            Text(text = provider.displayNameAr, fontWeight = FontWeight.Bold)
+            Text(text = provider.localizedName(strings), fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = provider.subtitleAr,
+                    text = provider.localizedSubtitle(strings),
                     fontSize = 13.sp,
                     color = MidoColors.TextSecondary
                 )
                 if (hasBuiltInSecret) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MidoColors.SuccessGreen.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, MidoColors.SuccessGreen.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlassSurface(
+                                shape = RoundedCornerShape(12.dp),
+                                tintColor = Color(0xFF12261F),
+                                accentColor = MidoColors.SuccessGreen,
+                                selected = true
+                            )
+                            .padding(10.dp)
                     ) {
                         Text(
-                            text = "✓ يوجد مفتاح مدمج تلقائيا عبر GitHub Secrets (محمي).",
+                            text = strings.apiKeyBuiltInSecretBadge,
                             color = MidoColors.SuccessGreen,
-                            fontSize = 12.5.sp,
-                            modifier = Modifier.padding(10.dp)
+                            fontSize = 12.5.sp
                         )
                     }
                 }
                 OutlinedTextField(
                     value = keysInput,
                     onValueChange = { keysInput = it },
-                    label = { Text("مفاتيحك الإضافية (مفتاح في كل سطر)") },
-                    placeholder = { Text("اتركه فارغا للاعتماد على GitHub Secret أو الصق مفاتيح احتياطية...") },
+                    label = { Text(strings.apiKeyFieldLabel) },
+                    placeholder = { Text(strings.apiKeyFieldHint) },
                     minLines = 2,
                     maxLines = 5,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -111,55 +118,75 @@ internal fun ApiKeyEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedButton(
-                    onClick = {
-                        onSave(keysInput)
-                        testing = true
-                        testStatus = null
-                        scope.launch {
-                            val res = onTestSuspending()
-                            testing = false
-                            testStatus = res.getOrElse { "خطأ: ${it.localizedMessage}" }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(CircleShape, tintColor = Color(0xFF1E1E28))
+                        .liquidGlassClickable(CircleShape, enabled = !testing) {
+                            onSave(keysInput)
+                            testing = true
+                            testStatus = null
+                            scope.launch {
+                                val res = onTestSuspending()
+                                testing = false
+                                res.onSuccess { msg ->
+                                    testSuccess = true
+                                    testStatus = msg
+                                }.onFailure { err ->
+                                    testSuccess = false
+                                    testStatus = err.localizedMessage ?: strings.bannerModelsRefreshFailed
+                                }
+                            }
                         }
-                    },
-                    enabled = !testing,
-                    border = BorderStroke(1.dp, MidoColors.BorderSubtle),
-                    modifier = Modifier.fillMaxWidth()
+                        .padding(vertical = 11.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (testing) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                             strokeWidth = 2.dp,
                             color = MidoColors.PurpleAccent
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text("حفظ واختبار الاتصال", color = MidoColors.TextPrimary)
+                    Text(
+                        text = if (testing) strings.apiKeyTesting else strings.apiKeyTestBtn,
+                        color = MidoColors.TextPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
 
                 if (testStatus != null) {
                     Text(
                         text = testStatus.orEmpty(),
-                        color = if (testStatus?.startsWith("متصل") == true) MidoColors.SuccessGreen else MidoColors.ErrorRed,
+                        color = if (testSuccess) MidoColors.SuccessGreen else MidoColors.ErrorRed,
                         fontSize = 12.5.sp
                     )
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    onSave(keysInput)
-                    onDismiss()
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MidoColors.PurpleAccent)
+            Box(
+                modifier = Modifier
+                    .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                    .liquidGlassClickable(CircleShape) {
+                        onSave(keysInput)
+                        onDismiss()
+                    }
+                    .padding(horizontal = 18.dp, vertical = 9.dp)
             ) {
-                Text("حفظ", color = Color.White)
+                Text(strings.saveBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إغلاق", color = MidoColors.TextSecondary)
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+            ) {
+                Text(strings.closeBtn, color = MidoColors.TextSecondary)
             }
         }
     )
@@ -172,22 +199,23 @@ internal fun MemoryEditorDialog(
     onSave: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var memory by remember { mutableStateOf(initialMemory) }
     var sysPrompt by remember { mutableStateOf(initialSystemPrompt) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
-        title = { Text("الذاكرة والتعليمات المخصصة", fontWeight = FontWeight.Bold) },
+        title = { Text(strings.memoryDialogTitle, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = memory,
                     onValueChange = { memory = it },
-                    label = { Text("ذاكرة دائمة عنك") },
-                    placeholder = { Text("مثال: اسمي أحمد، أبرمج بايثون وكوتلن، أحب الشرح المختصر...") },
+                    label = { Text(strings.memoryFieldLabel) },
+                    placeholder = { Text(strings.memoryFieldHint) },
                     minLines = 3,
                     maxLines = 5,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -201,7 +229,7 @@ internal fun MemoryEditorDialog(
                 OutlinedTextField(
                     value = sysPrompt,
                     onValueChange = { sysPrompt = it },
-                    label = { Text("شخصية المساعد (System Prompt)") },
+                    label = { Text(strings.systemPromptFieldLabel) },
                     minLines = 3,
                     maxLines = 5,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -215,16 +243,22 @@ internal fun MemoryEditorDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onSave(memory, sysPrompt) },
-                colors = ButtonDefaults.buttonColors(containerColor = MidoColors.PurpleAccent)
+            Box(
+                modifier = Modifier
+                    .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                    .liquidGlassClickable(CircleShape) { onSave(memory, sysPrompt) }
+                    .padding(horizontal = 18.dp, vertical = 9.dp)
             ) {
-                Text("حفظ", color = Color.White)
+                Text(strings.saveBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = MidoColors.TextSecondary)
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+            ) {
+                Text(strings.cancel, color = MidoColors.TextSecondary)
             }
         }
     )
@@ -236,25 +270,21 @@ internal fun UpdateRepoDialog(
     onSave: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var repoInput by remember { mutableStateOf(initialRepo) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
-        title = { Text("مستودع التحديثات (GitHub)", fontWeight = FontWeight.Bold) },
+        title = { Text(strings.repoDialogTitle, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "اكتب اسم المستودع بصيغة owner/repo لقراءة Releases التحديثات العامة.",
-                    fontSize = 13.sp,
-                    color = MidoColors.TextSecondary
-                )
                 OutlinedTextField(
                     value = repoInput,
                     onValueChange = { repoInput = it },
-                    placeholder = { Text("ahmedtawfiqemam-a11y/Mido-Ai") },
+                    label = { Text(strings.repoFieldLabel) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MidoColors.PurpleAccent,
@@ -267,16 +297,22 @@ internal fun UpdateRepoDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onSave(repoInput) },
-                colors = ButtonDefaults.buttonColors(containerColor = MidoColors.PurpleAccent)
+            Box(
+                modifier = Modifier
+                    .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                    .liquidGlassClickable(CircleShape) { onSave(repoInput) }
+                    .padding(horizontal = 18.dp, vertical = 9.dp)
             ) {
-                Text("حفظ", color = Color.White)
+                Text(strings.saveBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = MidoColors.TextSecondary)
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+            ) {
+                Text(strings.cancel, color = MidoColors.TextSecondary)
             }
         }
     )
@@ -291,32 +327,29 @@ internal fun FontPickerDialog(
     onPickCustomFontFile: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
-        title = { Text("اختيار خط التطبيق", fontWeight = FontWeight.Bold) },
+        title = { Text(strings.fontDialogTitle, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "الخط الافتراضي مدمج أوفلاين، أو تقدر تستورد أي ملف خط TTF/OTF من تليفونك.",
-                    fontSize = 12.5.sp,
-                    color = MidoColors.TextSecondary
-                )
                 DialogRadioOptionRow(
-                    title = AppFontStyle.IBM_PLEX_ARABIC.labelAr,
+                    title = strings.fontStyleLabels[AppFontStyle.IBM_PLEX_ARABIC.id] ?: strings.currentFontIbm,
                     selected = currentStyle == AppFontStyle.IBM_PLEX_ARABIC,
                     onClick = { onSelectStyle(AppFontStyle.IBM_PLEX_ARABIC) }
                 )
                 DialogRadioOptionRow(
-                    title = AppFontStyle.SYSTEM_DEFAULT.labelAr,
+                    title = strings.fontStyleLabels[AppFontStyle.SYSTEM_DEFAULT.id] ?: strings.currentFontSystem,
                     selected = currentStyle == AppFontStyle.SYSTEM_DEFAULT,
                     onClick = { onSelectStyle(AppFontStyle.SYSTEM_DEFAULT) }
                 )
                 if (hasCustomFont) {
                     DialogRadioOptionRow(
-                        title = "المستورد: ${customFontName.ifBlank { "خط مخصص" }}",
+                        title = customFontName.ifBlank { strings.currentFontCustom },
                         selected = currentStyle == AppFontStyle.CUSTOM_FILE,
                         onClick = { onSelectStyle(AppFontStyle.CUSTOM_FILE) }
                     )
@@ -326,13 +359,57 @@ internal fun FontPickerDialog(
                     border = BorderStroke(1.dp, MidoColors.PurpleAccent),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("استيراد ملف خط من الجهاز (.ttf / .otf)", color = MidoColors.PurpleAccent)
+                    Text(strings.fontImportBtn, color = MidoColors.PurpleAccent)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إغلاق", color = MidoColors.TextSecondary)
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(strings.closeBtn, color = MidoColors.TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+internal fun LanguagePickerDialog(
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF14141A),
+        titleContentColor = MidoColors.TextPrimary,
+        textContentColor = MidoColors.TextSecondary,
+        title = { Text(strings.languageTitle, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppLanguage.entries.forEach { lang ->
+                    DialogRadioOptionRow(
+                        title = lang.nativeName,
+                        selected = currentLanguage == lang,
+                        onClick = {
+                            onSelectLanguage(lang)
+                            onDismiss()
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(strings.closeBtn, color = MidoColors.TextSecondary)
             }
         }
     )
@@ -344,22 +421,24 @@ internal fun PersonaPickerDialog(
     onSelectPersona: (AiPersona) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
-        title = { Text("شخصية المساعد", fontWeight = FontWeight.Bold) },
+        title = { Text(strings.personaDialogTitle, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "اختر الأسلوب اللي يرد بيه الذكاء الاصطناعي في محادثاتك.",
+                    text = strings.personaDialogDesc,
                     fontSize = 12.5.sp,
                     color = MidoColors.TextSecondary
                 )
                 AiPersona.entries.forEach { persona ->
                     DialogRadioOptionRow(
-                        title = persona.labelAr,
+                        title = strings.personaLabels[persona.id] ?: persona.labelAr,
                         selected = currentPersona == persona,
                         onClick = {
                             onSelectPersona(persona)
@@ -370,8 +449,72 @@ internal fun PersonaPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إغلاق", color = MidoColors.TextSecondary)
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(strings.closeBtn, color = MidoColors.TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+internal fun AgentModePickerDialog(
+    currentMode: AiAgentMode,
+    onSelectMode: (AiAgentMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF14141A),
+        titleContentColor = MidoColors.TextPrimary,
+        textContentColor = MidoColors.TextSecondary,
+        title = { Text(strings.agentModeDialogTitle, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AiAgentMode.entries.forEach { mode ->
+                    val selected = currentMode == mode
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlassSurface(
+                                shape = RoundedCornerShape(14.dp),
+                                tintColor = Color(0xFF1B1B24),
+                                selected = selected
+                            )
+                            .liquidGlassClickable(RoundedCornerShape(14.dp)) {
+                                onSelectMode(mode)
+                                onDismiss()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = strings.agentModeLabels[mode.id] ?: mode.id,
+                            color = if (selected) Color.White else MidoColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = strings.agentModeDescs[mode.id].orEmpty(),
+                            color = MidoColors.TextSecondary,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(strings.closeBtn, color = MidoColors.TextSecondary)
             }
         }
     )
@@ -380,79 +523,119 @@ internal fun PersonaPickerDialog(
 @Composable
 internal fun AboutDeveloperDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
-        title = { Text("حول Mido-Ai والمطور", fontWeight = FontWeight.Bold) },
+        title = { Text(strings.devTitle, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "الإصدار الحالي: v${BuildConfig.VERSION_NAME}",
+                    text = strings.updatesCurrentVersion("v${BuildConfig.VERSION_NAME}"),
                     color = MidoColors.TextSecondary,
                     fontSize = 13.sp
                 )
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MidoColors.CapsuleSurface,
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = Color(0xFF1A1A23))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("المطور", color = MidoColors.TextSecondary, fontSize = 13.sp)
-                            Text("Eng/AhmedMido", color = MidoColors.PurpleAccent, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("التواصل", color = MidoColors.TextSecondary, fontSize = 13.sp)
-                            Text("01098909914", color = MidoColors.SuccessGreen, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                        }
+                        Text(strings.devNameLabel, color = MidoColors.TextSecondary, fontSize = 13.sp)
+                        Text(strings.devNameValue, color = MidoColors.PurpleAccent, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(strings.devPhoneLabel, color = MidoColors.TextSecondary, fontSize = 13.sp)
+                        Text(strings.devPhoneValue, color = MidoColors.SuccessGreen, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(strings.devTelegramLabel, color = MidoColors.TextSecondary, fontSize = 13.sp)
+                        Text(
+                            text = strings.devTelegramValue,
+                            color = Color(0xFF38BDF8),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.liquidGlassClickable(RoundedCornerShape(6.dp)) {
+                                clipboard.setText(AnnotatedString(strings.devTelegramValue))
+                                Toast.makeText(context, strings.devCopiedTelegramToast, Toast.LENGTH_SHORT).show()
+                            }
+                        )
                     }
                 }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            clipboard.setText(AnnotatedString("01098909914"))
-                            Toast.makeText(context, "تم نسخ الرقم 01098909914", Toast.LENGTH_SHORT).show()
-                        },
-                        border = BorderStroke(1.dp, MidoColors.BorderSubtle),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("نسخ الرقم", color = MidoColors.TextPrimary, fontSize = 12.5.sp)
-                    }
-                    Button(
-                        onClick = {
-                            try {
-                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:01098909914")))
-                            } catch (_: Exception) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .liquidGlassSurface(CircleShape, tintColor = Color(0xFF1F1F29))
+                            .liquidGlassClickable(CircleShape) {
+                                clipboard.setText(AnnotatedString("01098909914"))
+                                Toast.makeText(context, strings.devCopiedPhoneToast, Toast.LENGTH_SHORT).show()
                             }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MidoColors.PurpleAccent),
-                        modifier = Modifier.weight(1f)
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("اتصال", color = Color.White, fontSize = 12.5.sp)
+                        Text(strings.devCopyPhoneBtn, color = MidoColors.TextPrimary, fontSize = 12.5.sp)
                     }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .liquidGlassSurface(CircleShape, tintColor = Color(0xFF132D42), accentColor = Color(0xFF38BDF8), selected = true)
+                            .liquidGlassClickable(CircleShape) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Dev_Mido")))
+                                }
+                            }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(strings.devOpenTelegramBtn, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                        .liquidGlassClickable(CircleShape) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:01098909914")))
+                            }
+                        }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(strings.devCallBtn, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("حسنا", color = MidoColors.PurpleAccent)
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(strings.okBtn, color = MidoColors.PurpleAccent, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -464,6 +647,7 @@ internal fun EmailAuthDialog(
     onRegisterSuspending: suspend (String, String, String) -> Result<Any>,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var isRegister by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -474,12 +658,12 @@ internal fun EmailAuthDialog(
 
     AlertDialog(
         onDismissRequest = { if (!loading) onDismiss() },
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = {
             Text(
-                text = if (isRegister) "إنشاء حساب سحابي" else "تسجيل الدخول بالإيميل",
+                text = if (isRegister) strings.emailAuthSignUpTitle else strings.emailAuthSignInTitle,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -489,24 +673,32 @@ internal fun EmailAuthDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { isRegister = false; errorMsg = null },
-                        border = BorderStroke(1.dp, if (!isRegister) MidoColors.PurpleAccent else MidoColors.BorderSubtle),
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .liquidGlassSurface(CircleShape, tintColor = Color(0xFF1F1F29), selected = !isRegister)
+                            .liquidGlassClickable(CircleShape) { isRegister = false; errorMsg = null }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "دخول",
-                            color = if (!isRegister) MidoColors.PurpleAccent else MidoColors.TextSecondary
+                            text = strings.emailAuthLoginTab,
+                            color = if (!isRegister) Color.White else MidoColors.TextSecondary,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-                    OutlinedButton(
-                        onClick = { isRegister = true; errorMsg = null },
-                        border = BorderStroke(1.dp, if (isRegister) MidoColors.PurpleAccent else MidoColors.BorderSubtle),
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .liquidGlassSurface(CircleShape, tintColor = Color(0xFF1F1F29), selected = isRegister)
+                            .liquidGlassClickable(CircleShape) { isRegister = true; errorMsg = null }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "حساب جديد",
-                            color = if (isRegister) MidoColors.PurpleAccent else MidoColors.TextSecondary
+                            text = strings.emailAuthCreateTab,
+                            color = if (isRegister) Color.White else MidoColors.TextSecondary,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -515,7 +707,7 @@ internal fun EmailAuthDialog(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("الاسم") },
+                        label = { Text(strings.emailAuthNameLabel) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MidoColors.PurpleAccent,
@@ -530,7 +722,7 @@ internal fun EmailAuthDialog(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("البريد الإلكتروني") },
+                    label = { Text(strings.emailAuthEmailLabel) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MidoColors.PurpleAccent,
@@ -544,7 +736,7 @@ internal fun EmailAuthDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("كلمة المرور (6 أحرف فأكثر)") },
+                    label = { Text(strings.emailAuthPassLabel) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -566,41 +758,51 @@ internal fun EmailAuthDialog(
             }
         },
         confirmButton = {
-            Button(
-                enabled = !loading,
-                onClick = {
-                    loading = true
-                    errorMsg = null
-                    scope.launch {
-                        val res = if (isRegister) {
-                            onRegisterSuspending(name, email, password)
-                        } else {
-                            onSignInSuspending(email, password)
-                        }
-                        loading = false
-                        res.onSuccess {
-                            onDismiss()
-                        }.onFailure { err ->
-                            errorMsg = err.localizedMessage ?: "تعذر إتمام العملية"
+            Row(
+                modifier = Modifier
+                    .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                    .liquidGlassClickable(CircleShape, enabled = !loading) {
+                        loading = true
+                        errorMsg = null
+                        scope.launch {
+                            val res = if (isRegister) {
+                                onRegisterSuspending(name, email, password)
+                            } else {
+                                onSignInSuspending(email, password)
+                            }
+                            loading = false
+                            res.onSuccess {
+                                onDismiss()
+                            }.onFailure { err ->
+                                errorMsg = err.localizedMessage ?: strings.emailAuthGenericError
+                            }
                         }
                     }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = MidoColors.PurpleAccent)
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (loading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(15.dp),
                         strokeWidth = 2.dp,
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                Text(if (isRegister) "إنشاء" else "دخول", color = Color.White)
+                Text(
+                    text = if (isRegister) strings.emailAuthActionCreate else strings.emailAuthActionLogin,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         },
         dismissButton = {
-            TextButton(enabled = !loading, onClick = onDismiss) {
-                Text("إلغاء", color = MidoColors.TextSecondary)
+            Box(
+                modifier = Modifier
+                    .liquidGlassClickable(CircleShape, enabled = !loading, onClick = onDismiss)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+            ) {
+                Text(strings.cancel, color = MidoColors.TextSecondary)
             }
         }
     )
@@ -615,9 +817,14 @@ private fun DialogRadioOptionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) MidoColors.CapsuleSurface else Color.Transparent)
-            .clickable(onClick = onClick)
+            .then(
+                if (selected) {
+                    Modifier.liquidGlassSurface(RoundedCornerShape(12.dp), tintColor = Color(0xFF1F1F29), selected = true)
+                } else {
+                    Modifier
+                }
+            )
+            .liquidGlassClickable(RoundedCornerShape(12.dp), onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

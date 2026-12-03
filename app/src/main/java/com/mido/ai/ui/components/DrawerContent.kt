@@ -1,9 +1,7 @@
 package com.mido.ai.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +29,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,7 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -50,11 +47,13 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.mido.ai.data.local.ConversationEntity
 import com.mido.ai.data.remote.CloudUserProfile
+import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
+import com.mido.ai.ui.theme.liquidGlassClickable
+import com.mido.ai.ui.theme.liquidGlassSurface
 
-private val DrawerBg = Color(0xFF1A1A1D)
-private val DrawerCircleBg = Color(0xFF26262A)
-private val DrawerCircleBorder = Color(0xFF34343A)
+private val DrawerBg = Color(0xFF141418)
+private val DrawerGlassBg = Color(0xFF1E1E26)
 
 @Composable
 fun DrawerContent(
@@ -75,6 +74,7 @@ fun DrawerContent(
     onOpenPromptLibrary: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     var showSearchField by remember { mutableStateOf(searchQuery.isNotEmpty()) }
     var showAllChats by remember { mutableStateOf(false) }
 
@@ -98,7 +98,7 @@ fun DrawerContent(
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
-            // Top Header: Brand Title + Circular Search Button (matching Screenshot 4)
+            // Top Header: Localized Brand Title + Circular Liquid Glass Search Button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -108,43 +108,39 @@ fun DrawerContent(
             ) {
                 Column {
                     Text(
-                        text = "Mido-Ai",
+                        text = strings.appDisplayName,
                         color = MidoColors.TextPrimary,
-                        fontSize = 21.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "$activeProvidersCount مزود ذكاء نشط",
+                        text = strings.activeProvidersCount(activeProvidersCount),
                         color = MidoColors.TextSecondary,
                         fontSize = 11.5.sp
                     )
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = DrawerCircleBg,
-                    border = BorderStroke(1.dp, DrawerCircleBorder),
+                Box(
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(CircleShape)
-                        .clickable {
+                        .liquidGlassSurface(CircleShape, tintColor = DrawerGlassBg, selected = showSearchField)
+                        .liquidGlassClickable(CircleShape) {
                             showSearchField = !showSearchField
                             if (!showSearchField && searchQuery.isNotEmpty()) {
                                 onSearchChange("")
                             }
-                        }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (showSearchField) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "إغلاق البحث",
-                                tint = MidoColors.TextPrimary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        } else {
-                            MidoSearchIcon(iconSize = 19.dp)
-                        }
+                    if (showSearchField) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = strings.closeDesc,
+                            tint = MidoColors.TextPrimary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    } else {
+                        MidoSearchIcon(iconSize = 19.dp)
                     }
                 }
             }
@@ -154,7 +150,7 @@ fun DrawerContent(
                     value = searchQuery,
                     onValueChange = onSearchChange,
                     placeholder = {
-                        Text("بحث في المحادثات...", color = MidoColors.TextSecondary, fontSize = 13.5.sp)
+                        Text(strings.searchChatsPlaceholder, color = MidoColors.TextSecondary, fontSize = 13.5.sp)
                     },
                     leadingIcon = { MidoSearchIcon(tint = MidoColors.TextSecondary, iconSize = 17.dp) },
                     trailingIcon = {
@@ -168,9 +164,9 @@ fun DrawerContent(
                     shape = CircleShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MidoColors.PurpleAccent,
-                        unfocusedBorderColor = DrawerCircleBorder,
-                        focusedContainerColor = DrawerCircleBg,
-                        unfocusedContainerColor = DrawerCircleBg,
+                        unfocusedBorderColor = Color(0xFF2D2D38),
+                        focusedContainerColor = DrawerGlassBg,
+                        unfocusedContainerColor = DrawerGlassBg,
                         focusedTextColor = MidoColors.TextPrimary,
                         unfocusedTextColor = MidoColors.TextPrimary
                     ),
@@ -180,47 +176,46 @@ fun DrawerContent(
                 )
             }
 
-            // Quick Actions List + Conversations Scroll Area
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 item(key = "quick_actions") {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         DrawerQuickRow(
-                            label = "تحليل صورة",
-                            icon = { MidoImagesIcon(iconSize = 21.dp) },
+                            label = strings.actionAnalyzeImage,
+                            icon = { MidoImagesIcon(iconSize = 20.dp) },
                             onClick = onPickImagePrompt
                         )
                         DrawerQuickRow(
-                            label = "مكتبة الأوامر",
-                            icon = { MidoLibraryIcon(iconSize = 21.dp) },
+                            label = strings.actionPromptLibrary,
+                            icon = { MidoLibraryIcon(iconSize = 20.dp) },
                             onClick = onOpenPromptLibrary
                         )
                         DrawerQuickRow(
-                            label = "تخصيص",
-                            icon = { MidoCustomizeSlidersIcon(iconSize = 21.dp) },
+                            label = strings.actionCustomize,
+                            icon = { MidoCustomizeSlidersIcon(iconSize = 20.dp) },
                             onClick = onOpenCustomize
                         )
                         DrawerQuickRow(
-                            label = "النماذج والمزودين",
-                            icon = { MidoFolderIcon(iconSize = 21.dp) },
+                            label = strings.actionModels,
+                            icon = { MidoFolderIcon(iconSize = 20.dp) },
                             onClick = onOpenModels
                         )
                         DrawerQuickRow(
-                            label = "الاستخدام والحدود",
-                            icon = { MidoUsageMonitorIcon(iconSize = 21.dp) },
+                            label = strings.actionUsageLimits,
+                            icon = { MidoUsageMonitorIcon(iconSize = 20.dp) },
                             onClick = onOpenUsage
                         )
                         DrawerQuickRow(
-                            label = "الإعدادات",
-                            icon = { MidoExploreGridIcon(iconSize = 21.dp) },
+                            label = strings.actionSettings,
+                            icon = { MidoExploreGridIcon(iconSize = 20.dp) },
                             onClick = onOpenSettings
                         )
                     }
 
                     HorizontalDivider(
-                        color = Color(0xFF2B2B30),
+                        color = Color(0xFF272731),
                         thickness = 1.dp,
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
@@ -229,7 +224,7 @@ fun DrawerContent(
                 if (displayedConversations.isEmpty()) {
                     item(key = "empty_chats") {
                         Text(
-                            text = if (searchQuery.isNotBlank()) "لا توجد نتائج مطابقة" else "لا توجد محادثات سابقة",
+                            text = if (searchQuery.isNotBlank()) strings.noSearchMatches else strings.noSavedChats,
                             color = MidoColors.TextSecondary,
                             fontSize = 13.5.sp,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
@@ -241,43 +236,57 @@ fun DrawerContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) DrawerCircleBg else Color.Transparent)
-                                .clickable { onSelectConversation(conv.id) }
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                                .then(
+                                    if (selected) {
+                                        Modifier.liquidGlassSurface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            tintColor = DrawerGlassBg,
+                                            selected = true
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .liquidGlassClickable(RoundedCornerShape(14.dp)) {
+                                    onSelectConversation(conv.id)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = conv.title,
                                 color = if (selected) Color.White else MidoColors.TextPrimary,
-                                fontSize = 14.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "حذف المحادثة",
-                                tint = MidoColors.TextSecondary.copy(alpha = if (selected) 0.9f else 0.55f),
+                            Box(
                                 modifier = Modifier
-                                    .size(19.dp)
-                                    .clip(CircleShape)
-                                    .clickable { onDeleteConversation(conv.id) }
-                            )
+                                    .size(26.dp)
+                                    .liquidGlassClickable(CircleShape) { onDeleteConversation(conv.id) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = strings.deleteChatDesc,
+                                    tint = MidoColors.TextSecondary.copy(alpha = if (selected) 0.9f else 0.55f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
 
                     if (conversations.size > 6 && searchQuery.isBlank()) {
                         item(key = "see_all_toggle") {
                             Text(
-                                text = if (showAllChats) "إخفاء..." else "عرض الكل...",
+                                text = if (showAllChats) strings.showLessChats else strings.showAllChats,
                                 color = MidoColors.TextSecondary,
-                                fontSize = 14.sp,
+                                fontSize = 13.5.sp,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { showAllChats = !showAllChats }
+                                    .liquidGlassClickable(RoundedCornerShape(10.dp)) { showAllChats = !showAllChats }
                                     .padding(horizontal = 8.dp, vertical = 10.dp)
                             )
                         }
@@ -287,66 +296,60 @@ fun DrawerContent(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Bottom Sticky Footer matching Screenshot 4: Purple Pill "Chat" + Circular Avatar Badge
+            // Bottom Sticky Footer: Liquid Glass New Chat Pill + Profile Avatar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MidoColors.PurpleAccent,
+                Row(
                     modifier = Modifier
                         .height(46.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onNewChat)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        MidoNewChatIcon(tint = Color.White, iconSize = 19.dp)
-                        Text(
-                            text = "محادثة جديدة",
-                            color = Color.White,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.SemiBold
+                        .background(
+                            brush = Brush.linearGradient(
+                                listOf(Color(0xFFC084FC), MidoColors.PurpleAccent, Color(0xFF7E22CE))
+                            ),
+                            shape = CircleShape
                         )
-                    }
+                        .liquidGlassClickable(
+                            shape = CircleShape,
+                            accentGlow = Color.White,
+                            onClick = onNewChat
+                        )
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MidoNewChatIcon(tint = Color.White, iconSize = 19.dp)
+                    Text(
+                        text = strings.newChatPill,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
 
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF222226))
-                        .clickable(onClick = onOpenSettings),
+                        .size(46.dp)
+                        .liquidGlassSurface(CircleShape, tintColor = DrawerGlassBg)
+                        .liquidGlassClickable(CircleShape, onClick = onOpenSettings),
                     contentAlignment = Alignment.Center
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFF34343A),
-                        border = BorderStroke(1.dp, Color(0xFF45454E)),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (cloudUser != null && cloudUser.photoUrl.isNotBlank()) {
-                                AsyncImage(
-                                    model = cloudUser.photoUrl,
-                                    contentDescription = "الحساب",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Text(
-                                    text = cloudUser?.initials ?: "AM",
-                                    color = MidoColors.TextPrimary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
+                    if (cloudUser != null && cloudUser.photoUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = cloudUser.photoUrl,
+                            contentDescription = strings.actionSettings,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            text = cloudUser?.initials ?: strings.defaultInitials,
+                            color = MidoColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -363,9 +366,8 @@ private fun DrawerQuickRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 10.dp),
+            .liquidGlassClickable(RoundedCornerShape(14.dp), onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         icon()
@@ -373,7 +375,7 @@ private fun DrawerQuickRow(
         Text(
             text = label,
             color = MidoColors.TextPrimary,
-            fontSize = 15.5.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Medium
         )
     }

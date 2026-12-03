@@ -6,11 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mido.ai.ui.ChatViewModel
 import com.mido.ai.ui.screens.ChatRootScreen
@@ -30,11 +27,11 @@ class MainActivity : ComponentActivity() {
             MidoAiTheme(
                 pureOledBlack = settings.oledPureBlack,
                 fontStyle = settings.fontStyle,
-                customFontPath = settings.customFontPath
+                customFontPath = settings.customFontPath,
+                language = settings.language,
+                hapticGlassEnabled = settings.hapticGlassEnabled
             ) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    ChatRootScreen(viewModel = chatViewModel)
-                }
+                ChatRootScreen(viewModel = chatViewModel)
             }
         }
     }

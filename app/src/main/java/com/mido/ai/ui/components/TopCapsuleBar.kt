@@ -1,8 +1,6 @@
 package com.mido.ai.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,7 +24,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,13 +34,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
+import com.mido.ai.ui.theme.liquidGlassClickable
+import com.mido.ai.ui.theme.liquidGlassSurface
 
 @Composable
 fun TopCapsuleBar(
@@ -60,9 +61,10 @@ fun TopCapsuleBar(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
+    val appLayoutDir = LocalLayoutDirection.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    // Keep exact visual capsule arrangement matching user's reference screenshot
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = modifier
@@ -71,48 +73,43 @@ fun TopCapsuleBar(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Circular Menu Button
-            Surface(
-                shape = CircleShape,
-                color = MidoColors.CapsuleSurface,
-                border = BorderStroke(1.dp, MidoColors.BorderSubtle),
+            // Left: Circular Liquid Glass Menu Button
+            Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onMenuClick)
+                    .liquidGlassSurface(CircleShape)
+                    .liquidGlassClickable(CircleShape, onClick = onMenuClick),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Menu,
-                        contentDescription = "القائمة",
-                        tint = MidoColors.TextPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Menu,
+                    contentDescription = strings.menuDesc,
+                    tint = MidoColors.TextPrimary,
+                    modifier = Modifier.size(21.dp)
+                )
             }
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Model Selector Capsule (matching "K2.8 Preview مرتفع" style)
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MidoColors.CapsuleSurface,
-                border = BorderStroke(1.dp, MidoColors.BorderSubtle),
+            // Model Selector Liquid Glass Capsule
+            Box(
                 modifier = Modifier
                     .height(44.dp)
-                    .widthIn(max = 215.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .clickable(onClick = onModelClick)
+                    .widthIn(max = 225.dp)
+                    .liquidGlassSurface(RoundedCornerShape(22.dp))
+                    .liquidGlassClickable(RoundedCornerShape(22.dp), onClick = onModelClick)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (isStreaming) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(MidoColors.PurpleAccent)
                         )
@@ -120,7 +117,7 @@ fun TopCapsuleBar(
                     Text(
                         text = modelLabel,
                         color = MidoColors.TextPrimary,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -129,7 +126,7 @@ fun TopCapsuleBar(
                     Text(
                         text = reasoningLabel,
                         color = MidoColors.TextSecondary,
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         maxLines = 1
                     )
                 }
@@ -137,23 +134,23 @@ fun TopCapsuleBar(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Right: Combined New Chat + More Capsule
+            // Right: Combined New Chat (Chat Bubble + '+') + More Liquid Glass Capsule
             Box {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MidoColors.CapsuleSurface,
-                    border = BorderStroke(1.dp, MidoColors.BorderSubtle),
-                    modifier = Modifier.height(44.dp)
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .liquidGlassSurface(RoundedCornerShape(22.dp))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 6.dp),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(CircleShape)
-                                .clickable(onClick = onNewChatClick),
+                                .liquidGlassClickable(CircleShape, onClick = onNewChatClick),
                             contentAlignment = Alignment.Center
                         ) {
                             MidoNewChatIcon(
@@ -165,28 +162,27 @@ fun TopCapsuleBar(
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
-                                .clip(CircleShape)
-                                .clickable { menuExpanded = true },
+                                .liquidGlassClickable(CircleShape) { menuExpanded = true },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "المزيد",
+                                contentDescription = strings.moreDesc,
                                 tint = MidoColors.TextPrimary,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
                 }
 
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                CompositionLocalProvider(LocalLayoutDirection provides appLayoutDir) {
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
-                        modifier = Modifier.background(MidoColors.SurfaceCard)
+                        modifier = Modifier.background(Color(0xFF19191F))
                     ) {
                         DropdownMenuItem(
-                            text = { Text("الإعدادات والمفاتيح", color = MidoColors.TextPrimary) },
+                            text = { Text(strings.menuSettingsKeys, color = MidoColors.TextPrimary) },
                             leadingIcon = {
                                 Icon(Icons.Outlined.Settings, null, tint = MidoColors.TextPrimary)
                             },
@@ -197,7 +193,7 @@ fun TopCapsuleBar(
                         )
                         if (hasMessages) {
                             DropdownMenuItem(
-                                text = { Text("تصدير المحادثة", color = MidoColors.TextPrimary) },
+                                text = { Text(strings.menuExportChat, color = MidoColors.TextPrimary) },
                                 leadingIcon = {
                                     Icon(Icons.Outlined.Share, null, tint = MidoColors.TextPrimary)
                                 },
@@ -207,7 +203,7 @@ fun TopCapsuleBar(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("بدء محادثة جديدة", color = MidoColors.TextPrimary) },
+                                text = { Text(strings.menuNewChat, color = MidoColors.TextPrimary) },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.DeleteOutline, null, tint = MidoColors.ErrorRed)
                                 },
@@ -218,7 +214,7 @@ fun TopCapsuleBar(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("حول Mido-Ai", color = MidoColors.TextPrimary) },
+                            text = { Text(strings.menuAboutApp, color = MidoColors.TextPrimary) },
                             leadingIcon = {
                                 Icon(Icons.Outlined.Info, null, tint = MidoColors.PurpleAccent)
                             },

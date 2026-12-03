@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.mido.ai.MidoAiApp
 import com.mido.ai.audio.AudioRecorderHelper
 import com.mido.ai.audio.TtsManager
+import com.mido.ai.data.local.AiAgentMode
 import com.mido.ai.data.local.AppSettings
 import com.mido.ai.data.local.ConversationEntity
 import com.mido.ai.data.local.MessageEntity
@@ -18,6 +19,11 @@ import com.mido.ai.data.remote.AiProvider
 import com.mido.ai.data.remote.CloudSyncState
 import com.mido.ai.data.remote.CloudUserProfile
 import com.mido.ai.data.remote.StreamEvent
+import com.mido.ai.data.remote.WebSearchBundle
+import com.mido.ai.data.remote.WebSearchHelper
+import com.mido.ai.ui.theme.AppLanguage
+import com.mido.ai.ui.theme.AppStrings
+import com.mido.ai.ui.theme.stringsFor
 import com.mido.ai.update.AppUpdater
 import com.mido.ai.update.UpdateState
 import com.mido.ai.util.AttachmentHelper
@@ -84,6 +90,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _isStreaming = MutableStateFlow(false)
     val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
 
+    private val _isSearchingWeb = MutableStateFlow(false)
+    val isSearchingWeb: StateFlow<Boolean> = _isSearchingWeb.asStateFlow()
+
     private val _isRecordingVoice = MutableStateFlow(false)
     val isRecordingVoice: StateFlow<Boolean> = _isRecordingVoice.asStateFlow()
 
@@ -113,6 +122,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         cloudSyncManager.scheduleAutoSync()
     }
 
+    private fun currentStrings(): AppStrings = stringsFor(settings.value.language)
+
     fun dismissPostUpdateChangelog() {
         _postUpdateChangelog.value = null
     }
@@ -120,9 +131,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun checkForUpdates(manual: Boolean = false) {
         val current = _updateState.value
         if (current is UpdateState.Checking || current is UpdateState.Downloading) return
+        val s = currentStrings()
         val repo = settings.value.updateRepo
         if (repo.isBlank()) {
-            if (manual) _updateState.value = UpdateState.Error("حدد اسم مستودع GitHub أولا")
+            if (manual) _updateState.value = UpdateState.Error(s.bannerRepoEmpty)
             return
         }
 
@@ -137,7 +149,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }.onFailure { err ->
                 _updateState.value = if (manual) {
-                    UpdateState.Error(err.localizedMessage ?: "تعذر الاتصال بـ GitHub")
+                    UpdateState.Error(err.localizedMessage ?: s.bannerGithubError)
                 } else {
                     UpdateState.Idle
                 }
@@ -147,6 +159,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startUpdateDownload() {
         val info = (_updateState.value as? UpdateState.Available)?.info ?: return
+        val s = currentStrings()
         viewModelScope.launch {
             _updateState.value = UpdateState.Downloading(info, 0)
             val res = appUpdater.downloadApk(info) { pct ->
@@ -160,7 +173,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _updateState.value = UpdateState.NeedInstallPermission(info, file)
                 }
             }.onFailure { err ->
-                _statusBanner.value = err.localizedMessage ?: "فشل تحميل التحديث"
+                _statusBanner.value = err.localizedMessage ?: s.bannerDownloadError
                 _updateState.value = UpdateState.Available(info)
             }
         }
@@ -217,6 +230,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _statusBanner.value = null
     }
 
+    fun setLanguage(language: AppLanguage) {
+        settingsManager.setLanguage(language)
+    }
+
+    fun setAgentMode(mode: AiAgentMode) {
+        settingsManager.setAgentMode(mode)
+    }
+
+    fun cycleAgentMode() {
+        val next = when (settings.value.agentMode) {
+            AiAgentMode.SMART -> AiAgentMode.DEEP_SEARCH
+            AiAgentMode.DEEP_SEARCH -> AiAgentMode.DEEP_ANALYSIS
+            AiAgentMode.DEEP_ANALYSIS -> AiAgentMode.SMART
+        }
+        settingsManager.setAgentMode(next)
+    }
+
     fun startNewChat() {
         stopGeneration()
         ttsManager.stop()
@@ -250,15 +280,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearAllHistory() {
+        val s = currentStrings()
         viewModelScope.launch {
             startNewChat()
             dao.deleteAllConversations()
             cloudSyncManager.scheduleDeleteAllConversations()
-            _statusBanner.value = "تم مسح جميع المحادثات"
+            _statusBanner.value = s.bannerChatsCleared
         }
     }
 
     fun attachImageUri(uri: Uri) {
+        val s = currentStrings()
         viewModelScope.launch(Dispatchers.IO) {
             _isProcessingAttachment.value = true
             val att = AttachmentHelper.saveImageFromUri(getApplication(), uri)
@@ -266,12 +298,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             if (att != null) {
                 _pendingAttachment.value = att
             } else {
-                _statusBanner.value = "تعذر قراءة الصورة"
+                _statusBanner.value = s.bannerAttachImageError
             }
         }
     }
 
     fun attachAnyUri(uri: Uri) {
+        val s = currentStrings()
         viewModelScope.launch(Dispatchers.IO) {
             _isProcessingAttachment.value = true
             val att = AttachmentHelper.processAnyAttachment(getApplication(), uri) { audioFile ->
@@ -281,7 +314,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             if (att != null) {
                 _pendingAttachment.value = att
             } else {
-                _statusBanner.value = "تعذر معالجة الملف المرفق"
+                _statusBanner.value = s.bannerAttachFileError
             }
         }
     }
@@ -291,27 +324,29 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startVoiceRecording() {
+        val s = currentStrings()
         ttsManager.stop()
         val file = audioRecorder.startRecording()
         if (file != null) {
             _isRecordingVoice.value = true
-            _statusBanner.value = "جاري تسجيل الصوت..."
+            _statusBanner.value = s.bannerRecordingStarted
         } else {
-            _statusBanner.value = "تعذر تشغيل الميكروفون"
+            _statusBanner.value = s.bannerMicStartError
         }
     }
 
     fun stopVoiceRecordingAndTranscribe() {
         if (!_isRecordingVoice.value) return
+        val s = currentStrings()
         _isRecordingVoice.value = false
         val file = audioRecorder.stopRecording()
         if (file == null) {
-            _statusBanner.value = "التسجيل قصير جدا"
+            _statusBanner.value = s.bannerRecordingShort
             return
         }
 
         _isTranscribing.value = true
-        _statusBanner.value = "جاري تحويل الصوت لنص عبر Groq Whisper..."
+        _statusBanner.value = s.bannerTranscribing
         viewModelScope.launch {
             val res = aiClient.transcribeAudioWithGroq(file)
             file.delete()
@@ -326,7 +361,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _inputText.value = merged
                 }
             }.onFailure { err ->
-                _statusBanner.value = err.localizedMessage ?: "فشل تحويل الصوت"
+                _statusBanner.value = err.localizedMessage ?: s.bannerTranscribeFailed
             }
         }
     }
@@ -340,6 +375,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun sendMessage(overridePrompt: String? = null) {
         if (_isStreaming.value) return
 
+        val s = currentStrings()
         val textToSend = (overridePrompt ?: _inputText.value).trim()
         val attachment = _pendingAttachment.value
         if (textToSend.isBlank() && attachment == null) return
@@ -356,7 +392,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val now = System.currentTimeMillis()
             var convId = _currentConversationId.value
             if (convId == null) {
-                val titleSeed = textToSend.ifBlank { attachment?.displayName ?: "محادثة جديدة" }
+                val titleSeed = textToSend.ifBlank { attachment?.displayName ?: s.newChatPill }
                 val cleanTitle = titleSeed.replace('\n', ' ').take(42)
                 convId = dao.insertConversation(
                     ConversationEntity(
@@ -405,10 +441,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun launchAssistantStream(conversationId: Long) {
         streamJob?.cancel()
         _isStreaming.value = true
+        _isSearchingWeb.value = false
 
         streamJob = viewModelScope.launch {
             val history = dao.getMessagesSync(conversationId)
             val currentSettings = settings.value
+            val s = stringsFor(currentSettings.language)
+
+            val initialModelInfo = getModelsFor(currentSettings.selectedProvider)
+                .firstOrNull { it.id == currentSettings.selectedModelId }
+                ?: com.mido.ai.data.remote.DefaultModelCatalog.findModel(
+                    currentSettings.selectedProvider,
+                    currentSettings.selectedModelId
+                )
+            var activeModelLabel = initialModelInfo.localizedLabel(currentSettings.language, s)
 
             val assistantMsgId = dao.insertMessage(
                 MessageEntity(
@@ -416,19 +462,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     role = "assistant",
                     content = "",
                     thinking = "",
-                    modelUsed = "${currentSettings.selectedProvider.displayName} • ${currentSettings.selectedModelId.substringAfterLast("/")}",
+                    modelUsed = activeModelLabel,
                     timestamp = System.currentTimeMillis()
                 )
             )
 
             val contentBuilder = StringBuilder()
             val thinkingBuilder = StringBuilder()
-            var activeModelLabel = "${currentSettings.selectedProvider.displayName} • ${currentSettings.selectedModelId.substringAfterLast("/")}"
             var lastDbSyncTime = 0L
 
             suspend fun flushToDb(force: Boolean = false, isError: Boolean = false) {
                 val now = System.currentTimeMillis()
-                if (!force && now - lastDbSyncTime < 75L) return
+                if (!force && now - lastDbSyncTime < 65L) return
                 lastDbSyncTime = now
                 dao.updateMessage(
                     MessageEntity(
@@ -445,55 +490,180 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             try {
-                aiClient.streamChatWithFallback(history, currentSettings).collect { event ->
-                    when (event) {
-                        is StreamEvent.ProviderSelected -> {
-                            activeModelLabel = "${event.provider.displayName} • ${event.modelId.substringAfterLast("/")}"
-                            if (event.fallbackNotice != null) {
-                                _statusBanner.value = event.fallbackNotice
-                            }
-                            flushToDb(force = true)
-                        }
+                val latestUserPrompt = history.lastOrNull { it.role == "user" }?.content.orEmpty()
+                val geminiKeys = settingsManager.getEffectiveKeys(AiProvider.GEMINI)
+                var webBundle: WebSearchBundle? = null
 
-                        is StreamEvent.ThinkingDelta -> {
-                            thinkingBuilder.append(event.text)
-                            flushToDb(force = false)
-                        }
+                val shouldPreSearch = latestUserPrompt.isNotBlank() && (
+                    currentSettings.agentMode == AiAgentMode.DEEP_SEARCH ||
+                        (currentSettings.autoDeepSearch && WebSearchHelper.shouldAutoSearch(latestUserPrompt))
+                    )
 
-                        is StreamEvent.ContentDelta -> {
-                            contentBuilder.append(event.text)
-                            flushToDb(force = false)
-                        }
+                if (shouldPreSearch) {
+                    _isSearchingWeb.value = true
+                    _statusBanner.value = s.deepSearchSearching
+                    webBundle = WebSearchHelper.deepSearch(latestUserPrompt, geminiKeys)
+                    _isSearchingWeb.value = false
+                    if (webBundle.citations.isNotEmpty()) {
+                        _statusBanner.value = s.deepSearchAutoBanner(webBundle.citations.size)
+                    } else {
+                        _statusBanner.value = null
+                    }
+                }
 
-                        is StreamEvent.Finished -> {
-                            activeModelLabel = "${event.provider.displayName} • ${event.modelId.substringAfterLast("/")}"
-                            settingsManager.recordAiRequestCompleted()
-                            flushToDb(force = true)
-                            dao.touchConversation(
-                                id = conversationId,
-                                updatedAt = System.currentTimeMillis(),
-                                provider = event.provider.id,
-                                model = event.modelId
-                            )
-                            if (currentSettings.saveChatHistory && conversationId != ephemeralConversationId) {
-                                cloudSyncManager.scheduleConversationPush(conversationId)
-                            }
-                            if (currentSettings.autoSpeakReplies && contentBuilder.isNotEmpty()) {
-                                ttsManager.speakOrToggle(assistantMsgId, contentBuilder.toString())
-                            }
-                        }
+                var pendingSelfSearchQuery: String? = null
+                val prefixCheckBuffer = StringBuilder()
+                var prefixReleased = webBundle != null || !currentSettings.autoDeepSearch
 
-                        is StreamEvent.Failed -> {
-                            if (contentBuilder.isEmpty()) {
-                                contentBuilder.append(event.errorMessage)
-                                flushToDb(force = true, isError = true)
-                            } else {
+                suspend fun runStreamPass(activeBundle: WebSearchBundle?): String? {
+                    contentBuilder.clear()
+                    thinkingBuilder.clear()
+                    prefixCheckBuffer.clear()
+                    prefixReleased = activeBundle != null || !currentSettings.autoDeepSearch
+                    var foundSearchTrigger: String? = null
+
+                    aiClient.streamChatWithFallback(history, currentSettings, activeBundle).collect { event ->
+                        when (event) {
+                            is StreamEvent.ProviderSelected -> {
+                                val modelInfo = getModelsFor(event.provider).firstOrNull { it.id == event.modelId }
+                                    ?: com.mido.ai.data.remote.DefaultModelCatalog.findModel(event.provider, event.modelId)
+                                activeModelLabel = modelInfo.localizedLabel(currentSettings.language, s)
+                                if (event.fallbackNotice != null) {
+                                    _statusBanner.value = event.fallbackNotice
+                                }
                                 flushToDb(force = true)
+                            }
+
+                            is StreamEvent.ThinkingDelta -> {
+                                thinkingBuilder.append(event.text)
+                                flushToDb(force = false)
+                            }
+
+                            is StreamEvent.ContentDelta -> {
+                                if (!prefixReleased) {
+                                    prefixCheckBuffer.append(event.text)
+                                    val candidate = prefixCheckBuffer.toString().trimStart()
+                                    val searchMatch = SEARCH_TAG_REGEX.find(candidate)
+                                    if (searchMatch != null) {
+                                        foundSearchTrigger = searchMatch.groupValues[1].trim()
+                                        aiClient.cancelActiveRequest()
+                                        return@collect
+                                    }
+                                    val stillCouldBeSearchTag =
+                                        candidate.isEmpty() ||
+                                            "[SEARCH:".startsWith(candidate, ignoreCase = true) ||
+                                            (candidate.startsWith("[SEARCH:", ignoreCase = true) && !candidate.contains(']') && candidate.length < 160)
+
+                                    if (!stillCouldBeSearchTag) {
+                                        prefixReleased = true
+                                        contentBuilder.append(prefixCheckBuffer)
+                                        prefixCheckBuffer.clear()
+                                        flushToDb(force = false)
+                                    }
+                                } else {
+                                    contentBuilder.append(event.text)
+                                    flushToDb(force = false)
+                                }
+                            }
+
+                            is StreamEvent.Finished -> {
+                                if (!prefixReleased && prefixCheckBuffer.isNotEmpty()) {
+                                    val buffered = prefixCheckBuffer.toString().trim()
+                                    val lateMatch = SEARCH_TAG_REGEX.find(buffered)
+                                    if (lateMatch != null && activeBundle == null) {
+                                        foundSearchTrigger = lateMatch.groupValues[1].trim()
+                                        return@collect
+                                    } else {
+                                        contentBuilder.append(prefixCheckBuffer)
+                                        prefixCheckBuffer.clear()
+                                    }
+                                }
+
+                                val modelInfo = getModelsFor(event.provider).firstOrNull { it.id == event.modelId }
+                                    ?: com.mido.ai.data.remote.DefaultModelCatalog.findModel(event.provider, event.modelId)
+                                activeModelLabel = modelInfo.localizedLabel(currentSettings.language, s)
+
+                                // Extract and persist [MEMORY: ...] silently
+                                val rawText = contentBuilder.toString()
+                                val memMatches = MEMORY_TAG_REGEX.findAll(rawText).toList()
+                                if (memMatches.isNotEmpty()) {
+                                    val cleaned = MEMORY_TAG_REGEX.replace(rawText, "").trimEnd()
+                                    contentBuilder.clear()
+                                    contentBuilder.append(cleaned)
+                                    var lastSaved: String? = null
+                                    for (m in memMatches) {
+                                        val fact = m.groupValues[1].trim()
+                                        if (settingsManager.appendAutoMemoryFact(fact)) {
+                                            lastSaved = fact
+                                        }
+                                    }
+                                    if (!lastSaved.isNullOrBlank()) {
+                                        _statusBanner.value = s.memorySavedBanner(lastSaved)
+                                    }
+                                }
+
+                                // Append verified web citations section if web search ran and links aren't already listed
+                                if (activeBundle != null && activeBundle.citations.isNotEmpty()) {
+                                    val bodyNow = contentBuilder.toString()
+                                    val hasLinksAlready = activeBundle.citations.any { bodyNow.contains(it.url) }
+                                    if (!hasLinksAlready && bodyNow.isNotBlank()) {
+                                        contentBuilder.append("\n\n---\n### ${s.verifiedSourcesTitle}\n")
+                                        activeBundle.citations.take(5).forEach { cite ->
+                                            val safeTitle = cite.title.replace("[", "(").replace("]", ")")
+                                            contentBuilder.append("- [$safeTitle](${cite.url})\n")
+                                        }
+                                    }
+                                }
+
+                                settingsManager.recordAiRequestCompleted()
+                                flushToDb(force = true)
+                                dao.touchConversation(
+                                    id = conversationId,
+                                    updatedAt = System.currentTimeMillis(),
+                                    provider = event.provider.id,
+                                    model = event.modelId
+                                )
+                                if (currentSettings.saveChatHistory && conversationId != ephemeralConversationId) {
+                                    cloudSyncManager.scheduleConversationPush(conversationId)
+                                }
+                                if (currentSettings.autoSpeakReplies && contentBuilder.isNotEmpty()) {
+                                    ttsManager.speakOrToggle(assistantMsgId, contentBuilder.toString())
+                                }
+                            }
+
+                            is StreamEvent.Failed -> {
+                                if (!prefixReleased && prefixCheckBuffer.isNotEmpty()) {
+                                    contentBuilder.append(prefixCheckBuffer)
+                                    prefixCheckBuffer.clear()
+                                }
+                                if (contentBuilder.isEmpty()) {
+                                    contentBuilder.append(event.errorMessage)
+                                    flushToDb(force = true, isError = true)
+                                } else {
+                                    flushToDb(force = true)
+                                }
                             }
                         }
                     }
+                    return foundSearchTrigger
+                }
+
+                pendingSelfSearchQuery = runStreamPass(webBundle)
+
+                if (!pendingSelfSearchQuery.isNullOrBlank()) {
+                    _isSearchingWeb.value = true
+                    _statusBanner.value = s.deepSearchSearching
+                    val fallbackBundle = WebSearchHelper.deepSearch(pendingSelfSearchQuery!!, geminiKeys)
+                    _isSearchingWeb.value = false
+                    if (fallbackBundle.citations.isNotEmpty()) {
+                        _statusBanner.value = s.deepSearchAutoBanner(fallbackBundle.citations.size)
+                    } else {
+                        _statusBanner.value = null
+                    }
+                    runStreamPass(fallbackBundle)
                 }
             } finally {
+                _isSearchingWeb.value = false
                 _isStreaming.value = false
             }
         }
@@ -503,6 +673,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         aiClient.cancelActiveRequest()
         streamJob?.cancel()
         streamJob = null
+        _isSearchingWeb.value = false
         _isStreaming.value = false
     }
 
@@ -518,14 +689,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         settingsManager.getModelsFor(provider)
 
     fun refreshLiveModels(provider: AiProvider) {
+        val s = currentStrings()
         viewModelScope.launch {
             _isRefreshingModels.value = true
             val res = aiClient.fetchLiveModels(provider)
             _isRefreshingModels.value = false
             res.onSuccess { list ->
-                _statusBanner.value = "تم تحديث ${list.size} موديل من ${provider.displayName}"
+                _statusBanner.value = s.bannerModelsRefreshed(list.size, provider.localizedName(s))
             }.onFailure { err ->
-                _statusBanner.value = err.localizedMessage ?: "فشل تحديث الموديلات"
+                _statusBanner.value = err.localizedMessage ?: s.bannerModelsRefreshFailed
             }
         }
     }
@@ -535,6 +707,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun exportCurrentChatIntent(): Intent? = withContext(Dispatchers.IO) {
+        val s = currentStrings()
         val convId = _currentConversationId.value ?: return@withContext null
         val conv = dao.getConversationById(convId) ?: return@withContext null
         val msgs = dao.getMessagesSync(convId)
@@ -542,12 +715,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         val md = buildString {
             append("# ${conv.title}\n")
-            append("_Exported from Mido-Ai (Eng/AhmedMido)_\n\n---\n\n")
+            append("_${s.appDisplayName}_\n\n---\n\n")
             for (m in msgs) {
-                val sender = if (m.role == "user") "**أنت**" else "**Mido-Ai (${m.modelUsed})**"
+                val sender = if (m.role == "user") "**You**" else "**${s.appDisplayName}**"
                 append("### $sender\n\n")
                 if (m.thinking.isNotBlank()) {
-                    append("> تفكير النموذج:\n> ${m.thinking.replace("\n", "\n> ")}\n\n")
+                    append("> ${s.modelThinkingHeader}:\n> ${m.thinking.replace("\n", "\n> ")}\n\n")
                 }
                 append(m.content)
                 append("\n\n---\n\n")
@@ -575,5 +748,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         stopGeneration()
         audioRecorder.stopAndDiscard()
         ttsManager.release()
+    }
+
+    companion object {
+        private val SEARCH_TAG_REGEX = Regex("""^\s*\[SEARCH:\s*(.+?)\]\s*$""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        private val MEMORY_TAG_REGEX = Regex("""\s*\[MEMORY:\s*(.+?)\]\s*""", RegexOption.IGNORE_CASE)
     }
 }

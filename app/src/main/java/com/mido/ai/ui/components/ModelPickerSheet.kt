@@ -1,8 +1,6 @@
 package com.mido.ai.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,13 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,11 +24,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -42,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,7 +49,10 @@ import com.mido.ai.data.local.AppSettings
 import com.mido.ai.data.local.ReasoningEffort
 import com.mido.ai.data.remote.AiModelInfo
 import com.mido.ai.data.remote.AiProvider
+import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
+import com.mido.ai.ui.theme.liquidGlassClickable
+import com.mido.ai.ui.theme.liquidGlassSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,51 +67,63 @@ fun ModelPickerSheet(
     onRefreshModels: (AiProvider) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var viewingProvider by remember(settings.selectedProvider) {
         mutableStateOf(settings.selectedProvider)
     }
-    var customModelInput by remember { mutableStateOf("") }
     val models = getModelsForProvider(viewingProvider)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MidoColors.SoftBlack,
-        contentColor = MidoColors.TextPrimary
+        containerColor = Color(0xFF0E0E13),
+        contentColor = MidoColors.TextPrimary,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 6.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.2f))
+            )
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 14.dp)
+                .padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Compact Top Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "اختيار النموذج والمزود",
+                    text = strings.modelPickerTitle,
                     color = MidoColors.TextPrimary,
-                    fontSize = 18.sp,
+                    fontSize = 16.5.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MidoColors.CapsuleSurface)
-                        .clickable(enabled = !isRefreshingModels) { onRefreshModels(viewingProvider) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .liquidGlassSurface(CircleShape, tintColor = Color(0xFF1B1B24))
+                        .liquidGlassClickable(CircleShape, enabled = !isRefreshingModels) {
+                            onRefreshModels(viewingProvider)
+                        }
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     if (isRefreshingModels) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(13.dp),
+                            strokeWidth = 1.8.dp,
                             color = MidoColors.PurpleAccent
                         )
                     } else {
@@ -118,199 +131,191 @@ fun ModelPickerSheet(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = null,
                             tint = MidoColors.PurpleAccent,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                     Text(
-                        text = "تحديث القائمة",
+                        text = strings.refreshModels,
                         color = MidoColors.TextPrimary,
-                        fontSize = 12.5.sp
+                        fontSize = 12.sp
                     )
                 }
             }
 
-            // Provider Tabs
+            // Compact Liquid Glass Provider Selector Pills
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 AiProvider.entries.forEach { provider ->
                     val selected = viewingProvider == provider
                     val configured = hasKeyForProvider(provider)
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) MidoColors.PurpleAccent.copy(alpha = 0.22f) else MidoColors.SurfaceCard,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) MidoColors.PurpleAccent else MidoColors.BorderSubtle
-                        ),
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { viewingProvider = provider }
+                            .liquidGlassSurface(
+                                shape = CircleShape,
+                                tintColor = Color(0xFF191921),
+                                selected = selected,
+                                baseAlpha = 0.72f
+                            )
+                            .liquidGlassClickable(CircleShape) { viewingProvider = provider }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (configured) MidoColors.SuccessGreen else MidoColors.TextSecondary)
-                            )
-                            Text(
-                                text = provider.displayName,
-                                color = MidoColors.TextPrimary,
-                                fontSize = 13.5.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                        }
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (configured) MidoColors.SuccessGreen else MidoColors.TextSecondary)
+                        )
+                        Text(
+                            text = provider.localizedName(strings),
+                            color = if (selected) Color.White else MidoColors.TextSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        )
                     }
                 }
             }
 
-            // Reasoning Level Row
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MidoColors.SurfaceCard,
-                border = BorderStroke(1.dp, MidoColors.BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
+            // Ultra-Compact Single Liquid Glass Control Capsule (Reasoning + Auto-Fallback)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassSurface(RoundedCornerShape(18.dp), tintColor = Color(0xFF15151C))
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "مستوى التفكير",
+                        text = strings.thinkingLevelLabel,
                         color = MidoColors.TextSecondary,
-                        fontSize = 13.sp
+                        fontSize = 12.5.sp
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         ReasoningEffort.entries.forEach { effort ->
                             val isSelected = settings.reasoningEffort == effort
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) MidoColors.PurpleAccent else MidoColors.CapsuleSurface,
+                            val effortText = when (effort) {
+                                ReasoningEffort.LOW -> strings.reasoningLow
+                                ReasoningEffort.MEDIUM -> strings.reasoningMedium
+                                ReasoningEffort.HIGH -> strings.reasoningHigh
+                            }
+                            Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onSelectReasoning(effort) }
+                                    .liquidGlassSurface(
+                                        shape = CircleShape,
+                                        tintColor = Color(0xFF202029),
+                                        selected = isSelected
+                                    )
+                                    .liquidGlassClickable(CircleShape) { onSelectReasoning(effort) }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = effort.labelAr,
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    text = effortText,
+                                    color = if (isSelected) Color.White else MidoColors.TextSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            // Auto-Fallback Toggle
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MidoColors.SurfaceCard,
-                border = BorderStroke(1.dp, MidoColors.BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+                HorizontalDivider(color = Color(0xFF24242E), thickness = 0.75.dp, modifier = Modifier.padding(horizontal = 12.dp))
+
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "التبديل التلقائي الذكي (Auto-Fallback)",
-                            color = MidoColors.TextPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "ينتقل فورا لمزود مجاني آخر عند انتهاء الحد",
-                            color = MidoColors.TextSecondary,
-                            fontSize = 11.5.sp
-                        )
-                    }
+                    Text(
+                        text = strings.autoSwitchLabel,
+                        color = MidoColors.TextSecondary,
+                        fontSize = 12.5.sp
+                    )
                     Switch(
                         checked = settings.autoFallback,
                         onCheckedChange = onToggleAutoFallback,
+                        modifier = Modifier.scale(0.82f),
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = MidoColors.PurpleAccent
+                            checkedTrackColor = MidoColors.PurpleAccent,
+                            uncheckedThumbColor = MidoColors.TextSecondary,
+                            uncheckedTrackColor = MidoColors.CapsuleSurface
                         )
                     )
                 }
             }
 
-            // Models List
+            // Sleek Compact Grouped Liquid Glass Models List (no bulky boxes, no custom model input)
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 260.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .heightIn(max = 260.dp)
+                    .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = Color(0xFF14141B)),
             ) {
-                items(models, key = { "${it.provider.id}:${it.id}" }) { model ->
+                itemsIndexed(models, key = { _, it -> "${it.provider.id}:${it.id}" }) { index, model ->
                     val isSelected = settings.selectedProvider == viewingProvider &&
                         settings.selectedModelId == model.id
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isSelected) MidoColors.PurpleAccent.copy(alpha = 0.16f) else MidoColors.SurfaceCard,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) MidoColors.PurpleAccent else MidoColors.BorderSubtle
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                onSelectModel(viewingProvider, model.id)
-                                onDismiss()
-                            }
-                    ) {
+                    val localizedBadge = model.localizedBadge(strings)
+
+                    Column {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (isSelected) MidoColors.PurpleAccent.copy(alpha = 0.14f) else Color.Transparent
+                                )
+                                .liquidGlassClickable(RoundedCornerShape(12.dp)) {
+                                    onSelectModel(viewingProvider, model.id)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = model.label,
-                                        color = MidoColors.TextPrimary,
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (model.badge.isNotBlank()) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = MidoColors.CapsuleSurface
-                                        ) {
-                                            Text(
-                                                text = model.badge,
-                                                color = MidoColors.PurpleAccent,
-                                                fontSize = 10.5.sp,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = model.localizedLabel(settings.language, strings),
+                                    color = if (isSelected) Color.White else MidoColors.TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (localizedBadge.isNotBlank()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .liquidGlassSurface(
+                                                shape = CircleShape,
+                                                tintColor = Color(0xFF23232E),
+                                                selected = isSelected,
+                                                borderWidth = 0.6.dp
                                             )
-                                        }
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = localizedBadge,
+                                            color = MidoColors.PurpleAccent,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
                                     }
                                 }
-                                Text(
-                                    text = model.id,
-                                    color = MidoColors.TextSecondary,
-                                    fontSize = 11.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                             if (isSelected) {
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -318,57 +323,18 @@ fun ModelPickerSheet(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
                                     tint = MidoColors.PurpleAccent,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
-                    }
-                }
-            }
-
-            // Custom Model ID Input
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = customModelInput,
-                    onValueChange = { customModelInput = it },
-                    placeholder = {
-                        Text(
-                            text = "أو اكتب معرف موديل مخصص...",
-                            color = MidoColors.TextSecondary,
-                            fontSize = 13.sp
-                        )
-                    },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MidoColors.PurpleAccent,
-                        unfocusedBorderColor = MidoColors.BorderSubtle,
-                        focusedTextColor = MidoColors.TextPrimary,
-                        unfocusedTextColor = MidoColors.TextPrimary
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (customModelInput.isNotBlank()) MidoColors.PurpleAccent else MidoColors.CapsuleSurface,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(enabled = customModelInput.isNotBlank()) {
-                            onSelectModel(viewingProvider, customModelInput.trim())
-                            onDismiss()
+                        if (index < models.lastIndex) {
+                            HorizontalDivider(
+                                color = Color(0xFF22222B),
+                                thickness = 0.7.dp,
+                                modifier = Modifier.padding(horizontal = 14.dp)
+                            )
                         }
-                ) {
-                    Text(
-                        text = "تفعيل",
-                        color = Color.White,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 15.dp)
-                    )
+                    }
                 }
             }
         }

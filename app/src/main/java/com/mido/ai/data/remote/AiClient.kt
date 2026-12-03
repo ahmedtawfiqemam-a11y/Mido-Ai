@@ -1,8 +1,11 @@
 package com.mido.ai.data.remote
 
+import com.mido.ai.data.local.AiAgentMode
 import com.mido.ai.data.local.AppSettings
 import com.mido.ai.data.local.MessageEntity
 import com.mido.ai.data.local.SettingsManager
+import com.mido.ai.ui.theme.AppLanguage
+import com.mido.ai.ui.theme.stringsFor
 import com.mido.ai.util.AttachmentHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 sealed class StreamEvent {
@@ -58,17 +62,15 @@ class AiClient(private val settingsManager: SettingsManager) {
 
     fun streamChatWithFallback(
         history: List<MessageEntity>,
-        settings: AppSettings
+        settings: AppSettings,
+        webSearchBundle: WebSearchBundle? = null
     ): Flow<StreamEvent> = flow {
+        val strings = stringsFor(settings.language)
         val hasImage = history.any { !it.imagePath.isNullOrBlank() }
         val candidates = buildCandidateChain(settings, hasImage)
 
         if (candidates.isEmpty()) {
-            emit(
-                StreamEvent.Failed(
-                    "لا توجد مفاتيح API مفعلة حاليا. افتح الإعدادات ← المزودين والمفاتيح وأضف مفتاح Groq أو OpenRouter أو Gemini أو NVIDIA المجاني."
-                )
-            )
+            emit(StreamEvent.Failed(strings.bannerNoApiKeys))
             return@flow
         }
 
@@ -78,8 +80,10 @@ class AiClient(private val settingsManager: SettingsManager) {
             if (!currentCoroutineContext().isActive) return@flow
 
             val fallbackNotice = if (attempt.isFallback && index > 0) {
-                "تم التبديل تلقائيا إلى ${attempt.provider.displayName}"
-            } else null
+                strings.bannerSwitchingProvider(attempt.provider.localizedName(strings))
+            } else {
+                null
+            }
 
             emit(StreamEvent.ProviderSelected(attempt.provider, attempt.modelId, fallbackNotice))
 
@@ -89,6 +93,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                     attempt = attempt,
                     history = history,
                     settings = settings,
+                    webSearchBundle = webSearchBundle,
                     includeReasoningEffort = DefaultModelCatalog.guessSupportsReasoning(attempt.modelId),
                     onThinking = { delta ->
                         emittedAnyChunk = true
@@ -105,6 +110,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                         attempt = attempt,
                         history = history,
                         settings = settings,
+                        webSearchBundle = webSearchBundle,
                         includeReasoningEffort = false,
                         onThinking = { delta ->
                             emittedAnyChunk = true
@@ -119,7 +125,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                         emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
                         return@flow
                     } else {
-                        errors.add("${attempt.provider.displayName}: ${retryResult.errorDetail}")
+                        errors.add("${attempt.provider.localizedName(strings)}: ${retryResult.errorDetail}")
                         if (emittedAnyChunk) {
                             emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
                             return@flow
@@ -132,7 +138,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                     emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
                     return@flow
                 } else {
-                    errors.add("${attempt.provider.displayName}: ${result.errorDetail}")
+                    errors.add("${attempt.provider.localizedName(strings)}: ${result.errorDetail}")
                     if (emittedAnyChunk) {
                         emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
                         return@flow
@@ -142,7 +148,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                 throw ce
             } catch (e: Exception) {
                 if (!currentCoroutineContext().isActive) throw CancellationException("Cancelled")
-                errors.add("${attempt.provider.displayName}: ${e.localizedMessage ?: "خطأ في الاتصال"}")
+                errors.add("${attempt.provider.localizedName(strings)}: ${e.localizedMessage ?: strings.bannerFallbackFailed}")
                 if (emittedAnyChunk) {
                     emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
                     return@flow
@@ -151,11 +157,7 @@ class AiClient(private val settingsManager: SettingsManager) {
         }
 
         val detail = errors.distinct().take(3).joinToString("\n• ")
-        emit(
-            StreamEvent.Failed(
-                "تعذر الحصول على رد من المزودين المتاحين:\n• $detail"
-            )
-        )
+        emit(StreamEvent.Failed("${strings.bannerFallbackFailed}:\n• $detail"))
     }.flowOn(Dispatchers.IO)
 
     private data class AttemptOutcome(
@@ -168,6 +170,7 @@ class AiClient(private val settingsManager: SettingsManager) {
         attempt: CandidateAttempt,
         history: List<MessageEntity>,
         settings: AppSettings,
+        webSearchBundle: WebSearchBundle?,
         includeReasoningEffort: Boolean,
         onThinking: suspend (String) -> Unit,
         onContent: suspend (String) -> Unit
@@ -176,6 +179,7 @@ class AiClient(private val settingsManager: SettingsManager) {
             modelId = attempt.modelId,
             history = history,
             settings = settings,
+            webSearchBundle = webSearchBundle,
             includeReasoningEffort = includeReasoningEffort
         )
 
@@ -188,7 +192,7 @@ class AiClient(private val settingsManager: SettingsManager) {
 
         if (attempt.provider == AiProvider.OPENROUTER) {
             requestBuilder
-                .header("HTTP-Referer", "https://github.com/Mido-Ai")
+                .header("HTTP-Referer", "https://github.com/ahmedtawfiqemam-a11y/Mido-Ai")
                 .header("X-Title", "Mido-Ai")
         }
 
@@ -212,7 +216,7 @@ class AiClient(private val settingsManager: SettingsManager) {
             }
 
             if (body == null) {
-                return@use AttemptOutcome(success = false, errorDetail = "استجابة فارغة من السيرفر")
+                return@use AttemptOutcome(success = false, errorDetail = "Empty response")
             }
 
             val contentType = response.header("Content-Type").orEmpty().lowercase()
@@ -224,7 +228,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                 return@use if (parsed.first.isNotEmpty() || parsed.second.isNotEmpty()) {
                     AttemptOutcome(success = true)
                 } else {
-                    AttemptOutcome(success = false, errorDetail = "لم يرجع الموديل أي نص")
+                    AttemptOutcome(success = false, errorDetail = "No content returned")
                 }
             }
 
@@ -245,9 +249,10 @@ class AiClient(private val settingsManager: SettingsManager) {
                         val json = JSONObject(dataStr)
                         val errorObj = json.optJSONObject("error")
                         if (errorObj != null) {
-                            val msg = errorObj.optString("message", "خطأ أثناء البث")
+                            val msg = errorObj.optString("message", "Stream error")
                             return@use AttemptOutcome(success = false, errorDetail = msg)
                         }
+
                         val choices = json.optJSONArray("choices") ?: continue
                         if (choices.length() == 0) continue
                         val delta = choices.getJSONObject(0).optJSONObject("delta") ?: continue
@@ -265,7 +270,6 @@ class AiClient(private val settingsManager: SettingsManager) {
                         val contentPart = if (!delta.isNull("content")) delta.optString("content", "") else ""
                         if (contentPart.isNotEmpty()) {
                             receivedContent = true
-                            // Support models that inline <think>...</think> tags inside content
                             val split = splitInlineThinkChunk(contentPart, insideThinkTag)
                             insideThinkTag = split.third
                             if (split.first.isNotEmpty()) onThinking(split.first)
@@ -275,7 +279,6 @@ class AiClient(private val settingsManager: SettingsManager) {
                         // Skip malformed SSE partial frame
                     }
                 } else if (trimmed.startsWith("{")) {
-                    // Some endpoints return single JSON object even when Accept is event-stream
                     val parsed = parseNonStreamingResponse(trimmed)
                     if (parsed.first.isNotEmpty()) {
                         receivedContent = true
@@ -293,7 +296,7 @@ class AiClient(private val settingsManager: SettingsManager) {
             if (receivedContent) {
                 AttemptOutcome(success = true)
             } else {
-                AttemptOutcome(success = false, errorDetail = "انتهى البث بدون محتوى")
+                AttemptOutcome(success = false, errorDetail = "Stream ended without content")
             }
         }
     }
@@ -351,26 +354,75 @@ class AiClient(private val settingsManager: SettingsManager) {
         modelId: String,
         history: List<MessageEntity>,
         settings: AppSettings,
+        webSearchBundle: WebSearchBundle?,
         includeReasoningEffort: Boolean
     ): JSONObject {
         val messagesArray = JSONArray()
-
         val sysBuilder = StringBuilder(settings.systemPrompt.trim())
+
+        sysBuilder.append("\n\n[Current Date]: ${LocalDate.now()}")
+        sysBuilder.append(
+            if (settings.language == AppLanguage.ARABIC) {
+                "\n[Preferred UI Language]: Arabic unless the user explicitly writes in English."
+            } else {
+                "\n[Preferred UI Language]: English unless the user explicitly writes in Arabic."
+            }
+        )
+
+        when (settings.agentMode) {
+            AiAgentMode.SMART -> Unit
+            AiAgentMode.DEEP_ANALYSIS -> sysBuilder.append(
+                "\n\n[Agent Mode: Deep Multi-Step Analysis (Claude & Replit Agent style)]:\n" +
+                    "Break down the problem systematically: analyze requirements, check edge cases/pitfalls, validate assumptions, and provide a structured executive answer with tables/code when beneficial."
+            )
+            AiAgentMode.DEEP_SEARCH -> sysBuilder.append(
+                "\n\n[Agent Mode: Deep Verified Research]:\n" +
+                    "Cross-check claims carefully against provided live web sources, avoid outdated assumptions, and synthesize clearly with citations."
+            )
+        }
+
         if (settings.persona.promptInstruction.isNotBlank()) {
-            sysBuilder.append("\n\n[أسلوب الشخصية المختارة (${settings.persona.labelAr})]:\n")
+            sysBuilder.append("\n\n[Active Persona (${settings.persona.labelAr})]:\n")
             sysBuilder.append(settings.persona.promptInstruction)
         }
+
         if (settings.customMemory.isNotBlank()) {
-            sysBuilder.append("\n\n[معلومات وذاكرة المستخدم الدائمة]:\n")
+            sysBuilder.append("\n\n[Persistent User Memory]:\n")
             sysBuilder.append(settings.customMemory.trim())
         }
+
+        if (settings.autoMemory) {
+            sysBuilder.append(
+                "\n\n[Auto-Memory Rule]: If the user shares an enduring personal fact, name, skill level, tech stack, or preference worth remembering permanently, append a single line at the very end formatted exactly as `[MEMORY: short fact]`. Only emit when truly important."
+            )
+        }
+
+        if (webSearchBundle != null && (webSearchBundle.citations.isNotEmpty() || webSearchBundle.geminiGroundingSummary.isNotBlank())) {
+            sysBuilder.append("\n\n[LIVE WEB SEARCH RESULTS FOR: \"${webSearchBundle.query}\"]\n")
+            if (webSearchBundle.geminiGroundingSummary.isNotBlank()) {
+                sysBuilder.append("Live Search Grounding Summary:\n${webSearchBundle.geminiGroundingSummary}\n\n")
+            }
+            if (webSearchBundle.citations.isNotEmpty()) {
+                sysBuilder.append("Web Sources:\n")
+                webSearchBundle.citations.forEachIndexed { i, src ->
+                    sysBuilder.append("[${i + 1}] ${src.title} (${src.url})\n")
+                    if (src.snippet.isNotBlank()) {
+                        sysBuilder.append("    Snippet: ${src.snippet}\n")
+                    }
+                }
+            }
+            sysBuilder.append("Use these fresh real-time results accurately. Do NOT emit [SEARCH: ...] again because live results are already provided.")
+        } else if (!settings.autoDeepSearch) {
+            sysBuilder.append("\nNever emit [SEARCH: ...] markers because live search trigger is turned off.")
+        }
+
         messagesArray.put(JSONObject().apply {
             put("role", "system")
             put("content", sysBuilder.toString())
         })
 
-        // Keep up to last 24 messages to respect free-tier context/TPM caps
-        val trimmedHistory = history.filter { !it.isError && (it.content.isNotBlank() || !it.imagePath.isNullOrBlank() || !it.attachmentText.isNullOrBlank()) }
+        val trimmedHistory = history
+            .filter { !it.isError && (it.content.isNotBlank() || !it.imagePath.isNullOrBlank() || !it.attachmentText.isNullOrBlank()) }
             .takeLast(24)
 
         val imageIndices = trimmedHistory.mapIndexedNotNull { idx, msg ->
@@ -383,7 +435,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                 if (msg.content.isNotBlank()) append(msg.content)
                 if (!msg.attachmentText.isNullOrBlank()) {
                     if (isNotEmpty()) append("\n\n")
-                    append("[محتوى الملف المرفق: ${msg.attachmentName ?: "file"}]\n")
+                    append("[Attached File: ${msg.attachmentName ?: "file"}]\n")
                     append(msg.attachmentText)
                 }
             }
@@ -396,7 +448,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                     val parts = JSONArray().apply {
                         put(JSONObject().apply {
                             put("type", "text")
-                            put("text", textBody.ifBlank { "حلل هذه الصورة واشرحها بالتفصيل." })
+                            put("text", textBody.ifBlank { "Analyze this image thoroughly." })
                         })
                         put(JSONObject().apply {
                             put("type", "image_url")
@@ -421,7 +473,7 @@ class AiClient(private val settingsManager: SettingsManager) {
             put("model", modelId)
             put("messages", messagesArray)
             put("stream", true)
-            put("temperature", 0.7)
+            put("temperature", 0.65)
             if (includeReasoningEffort) {
                 put("reasoning_effort", settings.reasoningEffort.apiValue)
             }
@@ -476,10 +528,10 @@ class AiClient(private val settingsManager: SettingsManager) {
     suspend fun transcribeAudioWithGroq(audioFile: File): Result<String> = withContext(Dispatchers.IO) {
         val groqKeys = settingsManager.getEffectiveKeys(AiProvider.GROQ)
         if (groqKeys.isEmpty()) {
-            return@withContext Result.failure(IllegalStateException("لا يوجد مفتاح Groq مفعل لتحويل الصوت"))
+            return@withContext Result.failure(IllegalStateException("Groq API key required for voice transcription"))
         }
 
-        var lastError = "فشل تحويل الصوت"
+        var lastError = "Audio transcription failed"
         for (key in groqKeys) {
             try {
                 val body = MultipartBody.Builder()
@@ -506,13 +558,13 @@ class AiClient(private val settingsManager: SettingsManager) {
                         if (text.isNotEmpty()) {
                             return@withContext Result.success(text)
                         }
-                        lastError = "لم يتم التقاط كلام واضح"
+                        lastError = "No clear speech detected"
                     } else {
                         lastError = extractApiError(resp.code, raw)
                     }
                 }
             } catch (e: Exception) {
-                lastError = e.localizedMessage ?: "خطأ في الاتصال بـ Groq Whisper"
+                lastError = e.localizedMessage ?: "Connection error"
             }
         }
         Result.failure(IOException(lastError))
@@ -521,7 +573,7 @@ class AiClient(private val settingsManager: SettingsManager) {
     suspend fun fetchLiveModels(provider: AiProvider): Result<List<AiModelInfo>> = withContext(Dispatchers.IO) {
         val keys = settingsManager.getEffectiveKeys(provider)
         val key = keys.firstOrNull()
-            ?: return@withContext Result.failure(IllegalStateException("أضف مفتاح ${provider.displayName} أولا"))
+            ?: return@withContext Result.failure(IllegalStateException("API key required for ${provider.displayName}"))
 
         try {
             val reqBuilder = Request.Builder()
@@ -531,7 +583,7 @@ class AiClient(private val settingsManager: SettingsManager) {
 
             if (provider == AiProvider.OPENROUTER) {
                 reqBuilder
-                    .header("HTTP-Referer", "https://github.com/Mido-Ai")
+                    .header("HTTP-Referer", "https://github.com/ahmedtawfiqemam-a11y/Mido-Ai")
                     .header("X-Title", "Mido-Ai")
             }
 
@@ -542,7 +594,7 @@ class AiClient(private val settingsManager: SettingsManager) {
                 }
 
                 val data = JSONObject(raw).optJSONArray("data")
-                    ?: return@withContext Result.failure(IOException("تنسيق قائمة الموديلات غير معروف"))
+                    ?: return@withContext Result.failure(IOException("Unknown models schema"))
 
                 val parsed = mutableListOf<AiModelInfo>()
                 for (i in 0 until data.length()) {
@@ -585,7 +637,11 @@ class AiClient(private val settingsManager: SettingsManager) {
                                     provider = provider,
                                     supportsVision = DefaultModelCatalog.guessSupportsVision(provider, id),
                                     supportsReasoningEffort = DefaultModelCatalog.guessSupportsReasoning(id),
-                                    badge = if (lower.contains("gpt-oss")) "ذكي" else ""
+                                    badge = when {
+                                        lower.contains("compound") -> "بحث ويب"
+                                        lower.contains("gpt-oss") -> "ذكي"
+                                        else -> ""
+                                    }
                                 )
                             )
                         }
@@ -624,7 +680,7 @@ class AiClient(private val settingsManager: SettingsManager) {
 
                 val finalModels = parsed.distinctBy { it.id }.take(40)
                 if (finalModels.isEmpty()) {
-                    Result.failure(IOException("لم يتم العثور على موديلات متاحة"))
+                    Result.failure(IOException("No models found"))
                 } else {
                     settingsManager.saveLiveModels(provider, finalModels)
                     Result.success(finalModels)
@@ -637,7 +693,10 @@ class AiClient(private val settingsManager: SettingsManager) {
 
     suspend fun testProviderConnection(provider: AiProvider): Result<String> {
         val result = fetchLiveModels(provider)
-        return result.map { models -> "متصل بنجاح (${models.size} موديل متاح)" }
+        val strings = stringsFor(settingsManager.settings.value.language)
+        return result.map { models ->
+            strings.bannerModelsRefreshed(models.size, provider.localizedName(strings))
+        }
     }
 
     private fun extractApiError(code: Int, rawBody: String): String {
@@ -649,12 +708,12 @@ class AiClient(private val settingsManager: SettingsManager) {
             ""
         }
         return when (code) {
-            401 -> "مفتاح غير صالح (401)"
-            402 -> "انتهى الرصيد أو الحد المجاني (402)"
-            403 -> "غير مسموح بالوصول (403)"
-            404 -> "الموديل غير موجود (404)"
-            429 -> "تم تجاوز حد الطلبات (429)"
-            else -> if (parsedMsg.isNotBlank()) "خطأ $code: ${parsedMsg.take(120)}" else "خطأ HTTP $code"
+            401 -> "Invalid API Key (401)"
+            402 -> "Quota exhausted (402)"
+            403 -> "Access forbidden (403)"
+            404 -> "Model not found (404)"
+            429 -> "Rate limit reached (429)"
+            else -> if (parsedMsg.isNotBlank()) "HTTP $code: ${parsedMsg.take(120)}" else "HTTP $code"
         }
     }
 

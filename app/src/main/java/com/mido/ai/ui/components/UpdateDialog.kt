@@ -1,7 +1,7 @@
 package com.mido.ai.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,30 +10,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.mido.ai.BuildConfig
+import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
+import com.mido.ai.ui.theme.liquidGlassClickable
+import com.mido.ai.ui.theme.liquidGlassSurface
 import com.mido.ai.update.UpdateState
 
 @Composable
@@ -41,6 +42,7 @@ fun ChangelogCard(
     changelog: String,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     val items = remember(changelog) {
         changelog.lines()
             .map { it.trim() }
@@ -55,33 +57,28 @@ fun ChangelogCard(
             }
     }
 
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MidoColors.CapsuleSurface,
-        border = BorderStroke(1.dp, MidoColors.BorderSubtle),
-        modifier = modifier.fillMaxWidth()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = Color(0xFF16161E))
+            .heightIn(max = 220.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .heightIn(max = 220.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Text(
+            text = strings.updatesWhatsNewHeader,
+            color = MidoColors.PurpleAccent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        items.forEach { bullet ->
             Text(
-                text = "ما الجديد في هذا الإصدار:",
-                color = MidoColors.PurpleAccent,
+                text = bullet,
+                color = MidoColors.TextPrimary,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold
+                lineHeight = 19.sp
             )
-            items.forEach { bullet ->
-                Text(
-                    text = bullet,
-                    color = MidoColors.TextPrimary,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
-            }
         }
     }
 }
@@ -94,6 +91,7 @@ fun UpdateDialog(
     onRetryInstall: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val activeInfo = when (state) {
         is UpdateState.Available -> state.info
         is UpdateState.Downloading -> state.info
@@ -109,7 +107,7 @@ fun UpdateDialog(
             dismissOnBackPress = canDismiss,
             dismissOnClickOutside = canDismiss
         ),
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = {
@@ -123,35 +121,31 @@ fun UpdateDialog(
                     tint = MidoColors.PurpleAccent
                 )
                 Text(
-                    text = if (activeInfo.force) "تحديث إجباري متاح" else "تحديث جديد متاح",
+                    text = if (activeInfo.force) strings.updatesForcedTitle else strings.updatesAvailableTitle,
                     fontWeight = FontWeight.Bold
                 )
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MidoColors.CapsuleSurface,
-                    border = BorderStroke(1.dp, MidoColors.BorderSubtle),
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(RoundedCornerShape(14.dp), tintColor = Color(0xFF1A1A23))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "الإصدار الجديد: v${activeInfo.versionName}",
-                            color = MidoColors.SuccessGreen,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "إصدارك الحالي: v${BuildConfig.VERSION_NAME}",
-                            color = MidoColors.TextSecondary,
-                            fontSize = 12.sp
-                        )
-                    }
+                    Text(
+                        text = strings.updatesNewVersion("v${activeInfo.versionName}"),
+                        color = MidoColors.SuccessGreen,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = strings.updatesCurrentVersion("v${BuildConfig.VERSION_NAME}"),
+                        color = MidoColors.TextSecondary,
+                        fontSize = 12.sp
+                    )
                 }
 
                 if (activeInfo.changelog.isNotBlank()) {
@@ -165,10 +159,12 @@ fun UpdateDialog(
                             progress = { state.progressPercent / 100f },
                             color = MidoColors.PurpleAccent,
                             trackColor = MidoColors.CapsuleSurface,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
                         )
                         Text(
-                            text = "جاري تحميل التحديث... ${state.progressPercent}%",
+                            text = strings.updatesDownloading(state.progressPercent),
                             color = MidoColors.TextSecondary,
                             fontSize = 12.5.sp
                         )
@@ -176,7 +172,7 @@ fun UpdateDialog(
 
                     is UpdateState.NeedInstallPermission -> {
                         Text(
-                            text = "يرجى تفعيل خيار \"السماح من هذا المصدر\" لتثبيت التحديث الجديد تلقائيا.",
+                            text = strings.updatesInstallPermHint,
                             color = MidoColors.WarningAmber,
                             fontSize = 13.sp
                         )
@@ -189,24 +185,32 @@ fun UpdateDialog(
         confirmButton = {
             when (state) {
                 is UpdateState.Available -> {
-                    Button(
-                        onClick = onStartDownload,
-                        colors = ButtonDefaults.buttonColors(containerColor = MidoColors.PurpleAccent)
+                    Box(
+                        modifier = Modifier
+                            .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                            .liquidGlassClickable(CircleShape, onClick = onStartDownload)
+                            .padding(horizontal = 18.dp, vertical = 9.dp)
                     ) {
-                        Text("تحديث الآن", color = Color.White)
+                        Text(strings.updatesUpdateNowBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
                 is UpdateState.NeedInstallPermission -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onRetryInstall) {
-                            Text("تثبيت الآن", color = MidoColors.SuccessGreen)
-                        }
-                        Button(
-                            onClick = onGrantInstallPermission,
-                            colors = ButtonDefaults.buttonColors(containerColor = MidoColors.PurpleAccent)
+                        Box(
+                            modifier = Modifier
+                                .liquidGlassClickable(CircleShape, onClick = onRetryInstall)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Text("السماح بالتثبيت", color = Color.White)
+                            Text(strings.updatesInstallNowBtn, color = MidoColors.SuccessGreen, fontWeight = FontWeight.SemiBold)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                                .liquidGlassClickable(CircleShape, onClick = onGrantInstallPermission)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(strings.updatesAllowInstallBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -216,8 +220,12 @@ fun UpdateDialog(
         },
         dismissButton = {
             if (canDismiss) {
-                TextButton(onClick = onDismiss) {
-                    Text("لاحقا", color = MidoColors.TextSecondary)
+                Box(
+                    modifier = Modifier
+                        .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(strings.updatesLaterBtn, color = MidoColors.TextSecondary)
                 }
             }
         }
@@ -231,9 +239,11 @@ fun WhatsNewDialog(
     isAfterUpdate: Boolean,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MidoColors.SurfaceCard,
+        containerColor = Color(0xFF14141A),
         titleContentColor = MidoColors.TextPrimary,
         textContentColor = MidoColors.TextSecondary,
         title = {
@@ -247,20 +257,26 @@ fun WhatsNewDialog(
                     tint = MidoColors.PurpleAccent
                 )
                 Text(
-                    text = if (isAfterUpdate) "تم التحديث إلى v$versionName" else "الجديد في v$versionName",
+                    text = if (isAfterUpdate) {
+                        strings.updatesDoneTitle("v$versionName")
+                    } else {
+                        strings.updatesReleaseTitle("v$versionName")
+                    },
                     fontWeight = FontWeight.Bold
                 )
             }
         },
         text = {
-            ChangelogCard(changelog = changelog)
+            ChangelogCard(changelog = changelog.ifBlank { strings.updatesDefaultNotes })
         },
         confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = MidoColors.PurpleAccent)
+            Box(
+                modifier = Modifier
+                    .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                    .liquidGlassClickable(CircleShape, onClick = onDismiss)
+                    .padding(horizontal = 20.dp, vertical = 9.dp)
             ) {
-                Text("حسنا", color = Color.White)
+                Text(strings.updatesAwesomeBtn, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     )

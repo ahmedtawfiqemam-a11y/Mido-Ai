@@ -1,5 +1,8 @@
 package com.mido.ai.data.remote
 
+import com.mido.ai.ui.theme.AppLanguage
+import com.mido.ai.ui.theme.AppStrings
+
 enum class AiProvider(
     val id: String,
     val displayName: String,
@@ -12,16 +15,16 @@ enum class AiProvider(
     GROQ(
         id = "groq",
         displayName = "Groq",
-        displayNameAr = "Groq (الأسرع)",
+        displayNameAr = "جروك السريع",
         baseUrl = "https://api.groq.com/openai/v1",
         defaultModel = "openai/gpt-oss-120b",
         visionModel = "qwen/qwen3.8-27b",
-        subtitleAr = "سرعة فائقة + دعم الصوت Whisper + نماذج ذكية"
+        subtitleAr = "سرعة فائقة + دعم الصوت الذكي + نماذج متعددة"
     ),
     OPENROUTER(
         id = "openrouter",
         displayName = "OpenRouter",
-        displayNameAr = "OpenRouter (:free)",
+        displayNameAr = "أوبن راوتر",
         baseUrl = "https://openrouter.ai/api/v1",
         defaultModel = "openrouter/free",
         visionModel = "google/gemma-4-31b-it:free",
@@ -30,21 +33,27 @@ enum class AiProvider(
     GEMINI(
         id = "gemini",
         displayName = "Google Gemini",
-        displayNameAr = "Google Gemini",
+        displayNameAr = "جوجل جيميناي",
         baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
         defaultModel = "gemini-3.8-flash",
         visionModel = "gemini-3.8-flash",
-        subtitleAr = "ذكاء عالي وتحليل صور وملفات مجانا من Google AI Studio"
+        subtitleAr = "ذكاء عالي وتحليل صور وملفات وبحث جوجل مجاناً"
     ),
     NVIDIA(
         id = "nvidia",
         displayName = "NVIDIA NIM",
-        displayNameAr = "NVIDIA NIM",
+        displayNameAr = "إنفيديا",
         baseUrl = "https://integrate.api.nvidia.com/v1",
         defaultModel = "meta/llama-3.3-70b-instruct",
         visionModel = "meta/llama-3.2-90b-vision-instruct",
-        subtitleAr = "نماذج DeepSeek وLlama وQwen مجانية بدون انتهاء"
+        subtitleAr = "نماذج ديب سيك ولاما وكوين مجانية بدون انتهاء"
     );
+
+    fun localizedName(strings: AppStrings): String =
+        strings.providerNames[id] ?: displayName
+
+    fun localizedSubtitle(strings: AppStrings): String =
+        strings.providerSubtitles[id] ?: subtitleAr
 
     companion object {
         fun fromId(id: String?): AiProvider =
@@ -59,7 +68,25 @@ data class AiModelInfo(
     val supportsVision: Boolean = false,
     val supportsReasoningEffort: Boolean = false,
     val badge: String = ""
-)
+) {
+    fun localizedLabel(language: AppLanguage, strings: AppStrings): String {
+        if (language != AppLanguage.ARABIC) return label
+        strings.arabicModelNames[id]?.let { return it }
+        return label
+            .replace("openai/", "", ignoreCase = true)
+            .replace("google/", "", ignoreCase = true)
+            .replace("meta/", "", ignoreCase = true)
+            .replace("nvidia/", "", ignoreCase = true)
+            .replace("qwen/", "", ignoreCase = true)
+            .replace("deepseek-ai/", "", ignoreCase = true)
+            .replace(":free", "", ignoreCase = true)
+    }
+
+    fun localizedBadge(strings: AppStrings): String {
+        if (badge.isBlank()) return ""
+        return strings.modelBadges[badge] ?: badge
+    }
+}
 
 object DefaultModelCatalog {
     fun getModelsFor(provider: AiProvider): List<AiModelInfo> = when (provider) {
@@ -71,6 +98,14 @@ object DefaultModelCatalog {
                 supportsVision = false,
                 supportsReasoningEffort = true,
                 badge = "الأذكى"
+            ),
+            AiModelInfo(
+                id = "groq/compound",
+                label = "Groq Compound Web",
+                provider = AiProvider.GROQ,
+                supportsVision = false,
+                supportsReasoningEffort = false,
+                badge = "بحث ويب"
             ),
             AiModelInfo(
                 id = "qwen/qwen3.8-27b",

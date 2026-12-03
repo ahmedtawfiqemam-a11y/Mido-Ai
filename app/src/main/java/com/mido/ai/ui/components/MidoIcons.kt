@@ -26,26 +26,131 @@ fun MidoNewChatIcon(
 ) {
     Canvas(modifier = modifier.size(iconSize)) {
         val u = size.minDimension / 24f
-        val stroke = Stroke(width = 1.9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val boxPath = Path().apply {
-            moveTo(12.5f * u, 4f * u)
-            lineTo(6.5f * u, 4f * u)
-            quadraticTo(4f * u, 4f * u, 4f * u, 6.5f * u)
-            lineTo(4f * u, 17.5f * u)
-            quadraticTo(4f * u, 20f * u, 6.5f * u, 20f * u)
-            lineTo(17.5f * u, 20f * u)
-            quadraticTo(20f * u, 20f * u, 20f * u, 17.5f * u)
-            lineTo(20f * u, 11.5f * u)
+        val stroke = Stroke(width = 1.95f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // Speech bubble with crisp bottom-left tail matching Chat Bubble New Chat style
+        val bubble = Path().apply {
+            moveTo(12f * u, 3.8f * u)
+            cubicTo(17.1f * u, 3.8f * u, 20.5f * u, 7.1f * u, 20.5f * u, 11.4f * u)
+            cubicTo(20.5f * u, 15.7f * u, 17.1f * u, 19.0f * u, 12f * u, 19.0f * u)
+            lineTo(8.3f * u, 19.0f * u)
+            lineTo(4.6f * u, 20.4f * u)
+            lineTo(5.6f * u, 16.9f * u)
+            cubicTo(4.2f * u, 15.4f * u, 3.5f * u, 13.5f * u, 3.5f * u, 11.4f * u)
+            cubicTo(3.5f * u, 7.1f * u, 6.9f * u, 3.8f * u, 12f * u, 3.8f * u)
+            close()
         }
-        drawPath(boxPath, color = tint, style = stroke)
-        // Pencil nib diagonal
+        drawPath(bubble, color = tint, style = stroke)
+        // Centered '+' inside bubble
         drawLine(
             color = tint,
-            start = Offset(10.5f * u, 13.5f * u),
-            end = Offset(19.5f * u, 4.5f * u),
+            start = Offset(12f * u, 8.3f * u),
+            end = Offset(12f * u, 14.5f * u),
             strokeWidth = 2.0f * u,
             cap = StrokeCap.Round
         )
+        drawLine(
+            color = tint,
+            start = Offset(8.9f * u, 11.4f * u),
+            end = Offset(15.1f * u, 11.4f * u),
+            strokeWidth = 2.0f * u,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun MidoGlobeSearchIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextPrimary,
+    iconSize: Dp = 18.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawCircle(tint, radius = 8.4f * u, center = Offset(12f * u, 12f * u), style = stroke)
+        val meridian = Path().apply {
+            moveTo(12f * u, 3.6f * u)
+            cubicTo(15.4f * u, 7.2f * u, 15.4f * u, 16.8f * u, 12f * u, 20.4f * u)
+            moveTo(12f * u, 3.6f * u)
+            cubicTo(8.6f * u, 7.2f * u, 8.6f * u, 16.8f * u, 12f * u, 20.4f * u)
+        }
+        drawPath(meridian, color = tint, style = stroke)
+        drawLine(tint, Offset(4.2f * u, 12f * u), Offset(19.8f * u, 12f * u), strokeWidth = 1.65f * u, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+fun MidoSparkAnalyzeIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextPrimary,
+    iconSize: Dp = 18.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val diamond = Path().apply {
+            moveTo(12f * u, 3.5f * u)
+            quadraticTo(13.2f * u, 10.8f * u, 20.5f * u, 12f * u)
+            quadraticTo(13.2f * u, 13.2f * u, 12f * u, 20.5f * u)
+            quadraticTo(10.8f * u, 13.2f * u, 3.5f * u, 12f * u)
+            quadraticTo(10.8f * u, 10.8f * u, 12f * u, 3.5f * u)
+            close()
+        }
+        drawPath(diamond, color = tint, style = stroke)
+    }
+}
+
+@Composable
+fun MidoPlusModernIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextPrimary,
+    iconSize: Dp = 20.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val w = 2.05f * u
+        drawLine(tint, Offset(12f * u, 5.5f * u), Offset(12f * u, 18.5f * u), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(tint, Offset(5.5f * u, 12f * u), Offset(18.5f * u, 12f * u), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+fun MidoSendAeroIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = Color.White,
+    iconSize: Dp = 19.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 2.15f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawLine(tint, Offset(12f * u, 19f * u), Offset(12f * u, 5.5f * u), strokeWidth = 2.15f * u, cap = StrokeCap.Round)
+        val head = Path().apply {
+            moveTo(6.5f * u, 10.8f * u)
+            lineTo(12f * u, 5.2f * u)
+            lineTo(17.5f * u, 10.8f * u)
+        }
+        drawPath(head, color = tint, style = stroke)
+    }
+}
+
+@Composable
+fun MidoLanguageIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = MidoColors.TextPrimary,
+    iconSize: Dp = 22.dp
+) {
+    Canvas(modifier = modifier.size(iconSize)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawCircle(tint, radius = 8.8f * u, center = Offset(12f * u, 12f * u), style = stroke)
+        drawLine(tint, Offset(3.5f * u, 12f * u), Offset(20.5f * u, 12f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
+        val ellipse = Path().apply {
+            moveTo(12f * u, 3.2f * u)
+            cubicTo(15.6f * u, 7f * u, 15.6f * u, 17f * u, 12f * u, 20.8f * u)
+            moveTo(12f * u, 3.2f * u)
+            cubicTo(8.4f * u, 7f * u, 8.4f * u, 17f * u, 12f * u, 20.8f * u)
+        }
+        drawPath(ellipse, color = tint, style = stroke)
     }
 }
 
@@ -413,16 +518,23 @@ fun MidoSearchIcon(
 fun MidoBackArrowRtlIcon(
     modifier: Modifier = Modifier,
     tint: Color = MidoColors.TextPrimary,
-    iconSize: Dp = 20.dp
+    iconSize: Dp = 20.dp,
+    isRtl: Boolean = true
 ) {
     Canvas(modifier = modifier.size(iconSize)) {
         val u = size.minDimension / 24f
         val stroke = Stroke(width = 2.0f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
         drawLine(tint, Offset(5f * u, 12f * u), Offset(19f * u, 12f * u), strokeWidth = 2.0f * u, cap = StrokeCap.Round)
         val head = Path().apply {
-            moveTo(13.5f * u, 6.5f * u)
-            lineTo(19f * u, 12f * u)
-            lineTo(13.5f * u, 17.5f * u)
+            if (isRtl) {
+                moveTo(13.5f * u, 6.5f * u)
+                lineTo(19f * u, 12f * u)
+                lineTo(13.5f * u, 17.5f * u)
+            } else {
+                moveTo(10.5f * u, 6.5f * u)
+                lineTo(5f * u, 12f * u)
+                lineTo(10.5f * u, 17.5f * u)
+            }
         }
         drawPath(head, color = tint, style = stroke)
     }
@@ -432,15 +544,22 @@ fun MidoBackArrowRtlIcon(
 fun MidoChevronStartIcon(
     modifier: Modifier = Modifier,
     tint: Color = MidoColors.TextSecondary,
-    iconSize: Dp = 18.dp
+    iconSize: Dp = 18.dp,
+    isRtl: Boolean = true
 ) {
     Canvas(modifier = modifier.size(iconSize)) {
         val u = size.minDimension / 24f
         val stroke = Stroke(width = 2.1f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
         val path = Path().apply {
-            moveTo(14.5f * u, 6.5f * u)
-            lineTo(9.0f * u, 12f * u)
-            lineTo(14.5f * u, 17.5f * u)
+            if (isRtl) {
+                moveTo(14.5f * u, 6.5f * u)
+                lineTo(9.0f * u, 12f * u)
+                lineTo(14.5f * u, 17.5f * u)
+            } else {
+                moveTo(9.5f * u, 6.5f * u)
+                lineTo(15.0f * u, 12f * u)
+                lineTo(9.5f * u, 17.5f * u)
+            }
         }
         drawPath(path, color = tint, style = stroke)
     }

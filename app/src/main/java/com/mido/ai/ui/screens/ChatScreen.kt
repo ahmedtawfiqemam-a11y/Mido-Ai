@@ -9,9 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Image
@@ -45,9 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,30 +54,37 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.mido.ai.BuildConfig
 import com.mido.ai.data.remote.DefaultModelCatalog
 import com.mido.ai.ui.ChatViewModel
 import com.mido.ai.ui.components.DrawerContent
 import com.mido.ai.ui.components.FloatingInputBar
 import com.mido.ai.ui.components.MessageBubble
 import com.mido.ai.ui.components.ModelPickerSheet
+import com.mido.ai.ui.components.ProjectPreviewDialog
 import com.mido.ai.ui.components.TopCapsuleBar
 import com.mido.ai.ui.components.UpdateDialog
 import com.mido.ai.ui.components.WhatsNewDialog
+import com.mido.ai.ui.theme.LocalAppStrings
 import com.mido.ai.ui.theme.MidoColors
+import com.mido.ai.ui.theme.liquidGlassClickable
+import com.mido.ai.ui.theme.liquidGlassSurface
 import com.mido.ai.update.UpdateState
 import com.mido.ai.util.AttachmentHelper
 import kotlinx.coroutines.launch
@@ -90,6 +94,7 @@ import java.io.File
 @Composable
 fun ChatRootScreen(viewModel: ChatViewModel) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
 
     val settings by viewModel.settings.collectAsState()
@@ -100,6 +105,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     val pendingAttachment by viewModel.pendingAttachment.collectAsState()
     val isProcessingAttachment by viewModel.isProcessingAttachment.collectAsState()
     val isStreaming by viewModel.isStreaming.collectAsState()
+    val isSearchingWeb by viewModel.isSearchingWeb.collectAsState()
     val isRecordingVoice by viewModel.isRecordingVoice.collectAsState()
     val isTranscribing by viewModel.isTranscribing.collectAsState()
     val statusBanner by viewModel.statusBanner.collectAsState()
@@ -132,6 +138,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     var showPromptLibrarySheet by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var activeSandboxProject by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -167,7 +174,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         if (granted) {
             viewModel.startVoiceRecording()
         } else {
-            Toast.makeText(context, "تحتاج لمنح إذن الميكروفون للتسجيل الصوتي", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.micPermissionNeeded, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -212,6 +219,11 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         val list = viewModel.getModelsFor(settings.selectedProvider)
         list.firstOrNull { it.id == settings.selectedModelId }
             ?: DefaultModelCatalog.findModel(settings.selectedProvider, settings.selectedModelId)
+    }
+    val reasoningText = when (settings.reasoningEffort) {
+        com.mido.ai.data.local.ReasoningEffort.LOW -> strings.reasoningLow
+        com.mido.ai.data.local.ReasoningEffort.MEDIUM -> strings.reasoningMedium
+        com.mido.ai.data.local.ReasoningEffort.HIGH -> strings.reasoningHigh
     }
 
     ModalNavigationDrawer(
@@ -276,8 +288,8 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                     .padding(innerPadding)
             ) {
                 TopCapsuleBar(
-                    modelLabel = activeModelInfo.label,
-                    reasoningLabel = settings.reasoningEffort.labelAr,
+                    modelLabel = activeModelInfo.localizedLabel(settings.language, strings),
+                    reasoningLabel = reasoningText,
                     isStreaming = isStreaming,
                     hasMessages = messages.isNotEmpty(),
                     onMenuClick = { scope.launch { drawerState.open() } },
@@ -291,9 +303,9 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                         scope.launch {
                             val intent = viewModel.exportCurrentChatIntent()
                             if (intent != null) {
-                                context.startActivity(Intent.createChooser(intent, "تصدير المحادثة"))
+                                context.startActivity(Intent.createChooser(intent, strings.exportTitle))
                             } else {
-                                Toast.makeText(context, "لا توجد رسائل للتصدير", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, strings.toastNoMessagesExport, Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -301,7 +313,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                     onOpenAbout = { showAboutDialog = true }
                 )
 
-                // Messages Area or Empty Welcome View
+                // Messages Area or Minimal Welcome Greeting ("مرحباً" / "Welcome" only)
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -309,6 +321,8 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                 ) {
                     if (messages.isEmpty()) {
                         EmptyWelcomeView(
+                            welcomeText = strings.welcomeTitle,
+                            suggestions = strings.welcomeSuggestions,
                             onSuggestionClick = { prompt -> viewModel.sendMessage(prompt) },
                             modifier = Modifier.align(Alignment.Center)
                         )
@@ -316,7 +330,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                         val lastAssistantId = messages.lastOrNull { it.role == "assistant" }?.id
                         LazyColumn(
                             state = listState,
-                            contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+                            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             itemsIndexed(messages, key = { _, item -> item.id }) { idx, msg ->
@@ -326,55 +340,63 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                                     isStreamingThis = isStreaming && idx == messages.lastIndex && msg.role == "assistant",
                                     isSpeakingThis = speakingMsgId == msg.id,
                                     onToggleSpeak = { viewModel.ttsManager.speakOrToggle(msg.id, msg.content) },
-                                    onRegenerate = { viewModel.regenerateLastResponse() }
+                                    onRegenerate = { viewModel.regenerateLastResponse() },
+                                    onRunCode = { lang, code -> activeSandboxProject = lang to code }
                                 )
                             }
                         }
                     }
                 }
 
-                // Subtle Status / Fallback Banner
+                // Subtle Liquid Glass Status / Search / Fallback Banner
                 if (!statusBanner.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MidoColors.SurfaceCard,
-                        border = BorderStroke(1.dp, MidoColors.BorderSubtle),
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 2.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = statusBanner.orEmpty(),
-                                color = MidoColors.TextSecondary,
-                                fontSize = 12.sp,
-                                modifier = Modifier.weight(1f)
+                            .liquidGlassSurface(
+                                shape = RoundedCornerShape(14.dp),
+                                tintColor = Color(0xFF171720),
+                                selected = isSearchingWeb
                             )
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = statusBanner.orEmpty(),
+                            color = if (isSearchingWeb) MidoColors.PurpleAccent else MidoColors.TextSecondary,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .liquidGlassClickable(CircleShape) { viewModel.clearStatusBanner() },
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "إغلاق",
+                                contentDescription = strings.closeDesc,
                                 tint = MidoColors.TextSecondary,
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clickable { viewModel.clearStatusBanner() }
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
                 }
 
-                // Floating Input Bar matching reference screenshots 1 & 2
+                // 2026 Liquid Glass Composer Bar
                 FloatingInputBar(
                     text = inputText,
+                    agentMode = settings.agentMode,
                     pendingAttachment = pendingAttachment,
                     isProcessingAttachment = isProcessingAttachment,
                     isStreaming = isStreaming,
+                    isSearchingWeb = isSearchingWeb,
                     isRecordingVoice = isRecordingVoice,
                     isTranscribing = isTranscribing,
                     onTextChange = viewModel::updateInputText,
+                    onCycleAgentMode = viewModel::cycleAgentMode,
                     onPasteImageUri = viewModel::attachImageUri,
                     onAttachClick = { showAttachSheet = true },
                     onRemoveAttachment = viewModel::clearAttachment,
@@ -402,7 +424,6 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         }
     }
 
-    // Model & Provider Picker BottomSheet
     if (showModelPicker) {
         ModelPickerSheet(
             settings = settings,
@@ -417,94 +438,106 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         )
     }
 
-    // Attachment Picker BottomSheet (+ Button)
+    // 2026 Liquid Glass File & Media Upload Sheet
     if (showAttachSheet) {
+        val attachSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showAttachSheet = false },
-            containerColor = MidoColors.SoftBlack,
-            contentColor = MidoColors.TextPrimary
+            sheetState = attachSheetState,
+            containerColor = Color(0xFF0E0E13),
+            contentColor = MidoColors.TextPrimary,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 6.dp)
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.2f))
+                )
+            }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "إرفاق في المحادثة",
-                    fontSize = 17.sp,
+                    text = strings.attachSheetTitle,
+                    fontSize = 16.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MidoColors.TextPrimary,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    color = MidoColors.TextPrimary
                 )
 
-                AttachmentOptionCard(
+                // Top 3 Liquid Glass Media Tiles (Camera / Photos / Video)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GlassAttachTile(
+                        icon = Icons.Outlined.CameraAlt,
+                        label = strings.attachCamera,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            showAttachSheet = false
+                            val dir = File(context.cacheDir, "images").apply { mkdirs() }
+                            val photoFile = File(dir, "cam_${System.currentTimeMillis()}.jpg")
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.fileprovider",
+                                photoFile
+                            )
+                            pendingCameraUri = uri
+                            cameraLauncher.launch(uri)
+                        }
+                    )
+                    GlassAttachTile(
+                        icon = Icons.Outlined.Image,
+                        label = strings.attachGallery,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            showAttachSheet = false
+                            imagePickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    )
+                    GlassAttachTile(
+                        icon = Icons.Outlined.Videocam,
+                        label = strings.attachVideo,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            showAttachSheet = false
+                            videoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                            )
+                        }
+                    )
+                }
+
+                // Liquid Glass Clipboard & Documents Cards
+                GlassAttachmentRow(
                     icon = Icons.Outlined.ContentPaste,
-                    title = "لصق صورة من الحافظة",
-                    subtitle = "استيراد فوري للصورة المنسوخة بدون Upload",
+                    title = strings.attachPasteTitle,
+                    subtitle = strings.attachPasteSub,
                     onClick = {
                         showAttachSheet = false
                         val clipUri = AttachmentHelper.readImageUriFromClipboard(context)
                         if (clipUri != null) {
                             viewModel.attachImageUri(clipUri)
                         } else {
-                            Toast.makeText(
-                                context,
-                                "لا توجد صورة منسوخة في الحافظة (أو الصقها من الكيبورد في خانة الكتابة)",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            Toast.makeText(context, strings.toastNoClipboardImage, Toast.LENGTH_LONG).show()
                         }
                     }
                 )
 
-                AttachmentOptionCard(
-                    icon = Icons.Outlined.Image,
-                    title = "صورة من المعرض",
-                    subtitle = "تحليل الصور وقراءة النصوص تلقائيا",
-                    onClick = {
-                        showAttachSheet = false
-                        imagePickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    }
-                )
-
-                AttachmentOptionCard(
-                    icon = Icons.Outlined.Videocam,
-                    title = "فيديو للتحليل (صوت وصورة)",
-                    subtitle = "استخراج اللقطات وتفريغ الصوت من الفيديو تلقائيا",
-                    onClick = {
-                        showAttachSheet = false
-                        videoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
-                        )
-                    }
-                )
-
-                AttachmentOptionCard(
-                    icon = Icons.Outlined.CameraAlt,
-                    title = "التقاط صورة بالكاميرا",
-                    subtitle = "تصوير مستند أو شاشة وتحليلها فورا",
-                    onClick = {
-                        showAttachSheet = false
-                        val dir = File(context.cacheDir, "images").apply { mkdirs() }
-                        val photoFile = File(dir, "cam_${System.currentTimeMillis()}.jpg")
-                        val uri = FileProvider.getUriForFile(
-                            context,
-                            "${context.packageName}.fileprovider",
-                            photoFile
-                        )
-                        pendingCameraUri = uri
-                        cameraLauncher.launch(uri)
-                    }
-                )
-
-                AttachmentOptionCard(
+                GlassAttachmentRow(
                     icon = Icons.Outlined.AttachFile,
-                    title = "إرفاق أي ملف (PDF, Word, Excel, صوت, كود)",
-                    subtitle = "يدعم PDF وDOCX وXLSX وPPTX وMP3/WAV وملفات البرمجة والـ ZIP",
+                    title = strings.attachAnyFileTitle,
+                    subtitle = strings.attachAnyFileSub,
                     onClick = {
                         showAttachSheet = false
                         filePickerLauncher.launch(arrayOf("*/*"))
@@ -514,19 +547,12 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         }
     }
 
-    // Smart Prompt Library BottomSheet
     if (showPromptLibrarySheet) {
         ModalBottomSheet(
             onDismissRequest = { showPromptLibrarySheet = false },
-            containerColor = MidoColors.SoftBlack,
+            containerColor = Color(0xFF0E0E13),
             contentColor = MidoColors.TextPrimary
         ) {
-            val libraryPrompts = listOf(
-                "مراجعة وتحسين الكود" to "راجع الكود التالي، واكتشف أي أخطاء منطقية أو ثغرات، واكتب نسخة محسّنة:\n",
-                "تلخيص سريع ومرتب" to "لخّص النص التالي في نقاط قصيرة وواضحة جداً باللغة العربية:\n",
-                "ترجمة احترافية" to "ترجم النص التالي ترجمة احترافية طبيعية واحتفظ بالمعنى الدقيق:\n",
-                "حل مشكلة برمجية خطوة بخطوة" to "ساعدني في حل المشكلة البرمجية دي خطوة بخطوة مع مثال عملي:\n"
-            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -536,46 +562,50 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "مكتبة الأوامر السريعة",
+                    text = strings.promptLibraryTitle,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MidoColors.TextPrimary,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
-                libraryPrompts.forEach { (title, promptBody) ->
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MidoColors.SurfaceCard,
-                        border = BorderStroke(1.dp, MidoColors.BorderSubtle),
+                strings.promptLibraryItems.forEach { (title, promptBody) ->
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
+                            .liquidGlassSurface(RoundedCornerShape(16.dp), tintColor = Color(0xFF16161E))
+                            .liquidGlassClickable(RoundedCornerShape(16.dp)) {
                                 viewModel.updateInputText(promptBody)
                                 showPromptLibrarySheet = false
                             }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                            Text(
-                                text = title,
-                                color = MidoColors.TextPrimary,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = promptBody.trim(),
-                                color = MidoColors.TextSecondary,
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        }
+                        Text(
+                            text = title,
+                            color = MidoColors.TextPrimary,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = promptBody.trim(),
+                            color = MidoColors.TextSecondary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
         }
     }
 
-    // About Mido-Ai & Developer Dialog
+    activeSandboxProject?.let { (lang, code) ->
+        ProjectPreviewDialog(
+            language = lang,
+            code = code,
+            onDismiss = { activeSandboxProject = null }
+        )
+    }
+
     if (showAboutDialog) {
         AboutDeveloperDialog(onDismiss = { showAboutDialog = false })
     }
@@ -591,7 +621,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     postUpdateChangelog?.let { changelog ->
         if (updateState is UpdateState.Idle) {
             WhatsNewDialog(
-                versionName = com.mido.ai.BuildConfig.VERSION_NAME,
+                versionName = BuildConfig.VERSION_NAME,
                 changelog = changelog,
                 isAfterUpdate = true,
                 onDismiss = viewModel::dismissPostUpdateChangelog
@@ -602,80 +632,56 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
 
 @Composable
 private fun EmptyWelcomeView(
+    welcomeText: String,
+    suggestions: List<String>,
     onSuggestionClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val suggestions = listOf(
-        "اشرح لي فكرة معقدة ببساطة",
-        "اكتب لي سكريبت Python احترافي",
-        "لخص لي مقال أو نص بسرعة",
-        "ترجم وحسن صياغة رسالة بالإنجليزية"
-    )
-
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(58.dp)
-                .clip(CircleShape)
-                .background(MidoColors.PurpleAccent.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.AutoAwesome,
-                contentDescription = null,
-                tint = MidoColors.PurpleAccent,
-                modifier = Modifier.size(30.dp)
-            )
-        }
-
         Text(
-            text = "Mido-Ai",
+            text = welcomeText,
             color = MidoColors.TextPrimary,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            text = "تطوير: Eng/AhmedMido",
-            color = MidoColors.TextSecondary,
-            fontSize = 13.sp,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
-
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             suggestions.chunked(2).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     rowItems.forEach { suggestion ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MidoColors.SurfaceCard,
-                            border = BorderStroke(1.dp, MidoColors.BorderSubtle),
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { onSuggestionClick(suggestion) }
+                                .liquidGlassSurface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    tintColor = Color(0xFF15151C),
+                                    baseAlpha = 0.72f
+                                )
+                                .liquidGlassClickable(RoundedCornerShape(18.dp)) {
+                                    onSuggestionClick(suggestion)
+                                }
+                                .padding(horizontal = 11.dp, vertical = 13.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = suggestion,
                                 color = MidoColors.TextSecondary,
                                 fontSize = 12.5.sp,
                                 lineHeight = 18.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -686,48 +692,74 @@ private fun EmptyWelcomeView(
 }
 
 @Composable
-private fun AttachmentOptionCard(
+private fun GlassAttachTile(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .liquidGlassSurface(RoundedCornerShape(20.dp), tintColor = Color(0xFF171720), baseAlpha = 0.8f)
+            .liquidGlassClickable(RoundedCornerShape(20.dp), onClick = onClick)
+            .padding(vertical = 16.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .liquidGlassSurface(CircleShape, tintColor = Color(0xFF242432), selected = true),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(21.dp))
+        }
+        Text(
+            text = label,
+            color = MidoColors.TextPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun GlassAttachmentRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MidoColors.SurfaceCard,
-        border = BorderStroke(1.dp, MidoColors.BorderSubtle),
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .liquidGlassSurface(RoundedCornerShape(18.dp), tintColor = Color(0xFF16161E), baseAlpha = 0.8f)
+            .liquidGlassClickable(RoundedCornerShape(18.dp), onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .liquidGlassSurface(CircleShape, tintColor = Color(0xFF232330), selected = true),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MidoColors.PurpleAccent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = MidoColors.PurpleAccent, modifier = Modifier.size(21.dp))
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = title,
-                    color = MidoColors.TextPrimary,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = subtitle,
-                    color = MidoColors.TextSecondary,
-                    fontSize = 12.sp
-                )
-            }
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = MidoColors.TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                color = MidoColors.TextSecondary,
+                fontSize = 12.sp
+            )
         }
     }
 }

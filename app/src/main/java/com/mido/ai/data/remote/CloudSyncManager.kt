@@ -318,6 +318,10 @@ class CloudSyncManager(
                     autoFallback = userSnap.getBoolean("autoFallback") ?: true,
                     autoSpeakReplies = userSnap.getBoolean("autoSpeakReplies") ?: false,
                     autoSendVoice = userSnap.getBoolean("autoSendVoice") ?: false,
+                    languageId = userSnap.getString("languageId") ?: "",
+                    agentModeId = userSnap.getString("agentModeId") ?: "",
+                    autoDeepSearch = userSnap.getBoolean("autoDeepSearch") ?: true,
+                    autoMemory = userSnap.getBoolean("autoMemory") ?: true,
                     cloudUpdatedAt = cloudUpdatedAt
                 )
             } else {
@@ -388,11 +392,21 @@ class CloudSyncManager(
             }
 
             val totalSynced = dao.getAllConversationsSync().size
-            val msg = "تمت المزامنة السحابية ($totalSynced محادثة)"
+            val isEn = settingsManager.settings.value.language == com.mido.ai.ui.theme.AppLanguage.ENGLISH
+            val msg = if (isEn) {
+                "Cloud synced ($totalSynced chats)"
+            } else {
+                "تمت المزامنة السحابية ($totalSynced محادثة)"
+            }
             _syncState.value = CloudSyncState.Synced(msg)
             msg
         }.onFailure { err ->
-            _syncState.value = CloudSyncState.Error(err.localizedMessage ?: "تعذر إتمام المزامنة")
+            val fallbackErr = if (settingsManager.settings.value.language == com.mido.ai.ui.theme.AppLanguage.ENGLISH) {
+                "Sync failed"
+            } else {
+                "تعذر إتمام المزامنة"
+            }
+            _syncState.value = CloudSyncState.Error(err.localizedMessage ?: fallbackErr)
         }
     }
 
@@ -410,6 +424,10 @@ class CloudSyncManager(
             "customMemory" to s.customMemory,
             "systemPrompt" to s.systemPrompt,
             "personaId" to s.persona.id,
+            "languageId" to s.language.id,
+            "agentModeId" to s.agentMode.id,
+            "autoDeepSearch" to s.autoDeepSearch,
+            "autoMemory" to s.autoMemory,
             "fontStyleId" to s.fontStyle.id,
             "oledPureBlack" to s.oledPureBlack,
             "autoFallback" to s.autoFallback,

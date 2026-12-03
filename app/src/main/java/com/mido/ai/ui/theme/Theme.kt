@@ -4,11 +4,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import com.mido.ai.R
 import com.mido.ai.data.local.AppFontStyle
 import java.io.File
@@ -87,11 +90,15 @@ fun MidoAiTheme(
     pureOledBlack: Boolean = true,
     fontStyle: AppFontStyle = AppFontStyle.IBM_PLEX_ARABIC,
     customFontPath: String = "",
+    language: AppLanguage = AppLanguage.ARABIC,
+    hapticGlassEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val bg = if (pureOledBlack) MidoColors.OledBlack else MidoColors.SoftBlack
     val fontFamily = rememberAppFontFamily(fontStyle = fontStyle, customFontPath = customFontPath)
     val typography = remember(fontFamily) { buildMidoTypography(fontFamily) }
+    val strings = remember(language) { stringsFor(language) }
+    val layoutDir = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
     val colorScheme = darkColorScheme(
         primary = MidoColors.PurpleAccent,
         onPrimary = Color.White,
@@ -105,9 +112,15 @@ fun MidoAiTheme(
         error = MidoColors.ErrorRed
     )
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = typography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalAppStrings provides strings,
+        LocalLayoutDirection provides layoutDir,
+        LocalHapticGlassEnabled provides hapticGlassEnabled
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            content = content
+        )
+    }
 }

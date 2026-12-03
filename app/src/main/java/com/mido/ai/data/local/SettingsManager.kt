@@ -8,6 +8,7 @@ import com.mido.ai.BuildConfig
 import com.mido.ai.data.remote.AiModelInfo
 import com.mido.ai.data.remote.AiProvider
 import com.mido.ai.data.remote.DefaultModelCatalog
+import com.mido.ai.ui.theme.AppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,10 +24,26 @@ enum class AiPersona(
     val labelAr: String,
     val promptInstruction: String
 ) {
-    DEFAULT("default", "افتراضي ذكي", ""),
-    PROFESSIONAL("professional", "احترافي", "التزم بأسلوب احترافي دقيق ومنظم ومباشر بدون حشو."),
-    PROGRAMMER("programmer", "مبرمج خبير", "أنت مهندس برمجيات خبير: قدّم حلولا عملية وأكوادا نظيفة بدون إطالة."),
-    CONCISE("concise", "مختصر وسريع", "أجب بأقصى اختصار ووضوح في نقاط مباشرة.");
+    DEFAULT(
+        id = "default",
+        labelAr = "ذكي متكامل",
+        promptInstruction = "ادمج بين الدقة التحليلية لـ Claude، والبساطة المنظمة لـ ChatGPT، والتخطيط العملي لـ Replit Agent."
+    ),
+    PROFESSIONAL(
+        id = "professional",
+        labelAr = "احترافي دقيق",
+        promptInstruction = "التزم بأسلوب احترافي دقيق ومنظم جداً ومباشر بدون حشو، وقدّم خلاصات وجداول مقارنة عند الحاجة."
+    ),
+    PROGRAMMER(
+        id = "programmer",
+        labelAr = "مهندس برمجيات ووكيل",
+        promptInstruction = "فكّر كمهندس برمجيات ووكيل مستقل: حلّل المتطلبات، اكتشف الحالات الحرجة والأخطاء المحتملة، وقدّم كوداً نظيفاً كاملاً جاهزاً للتنفيذ."
+    ),
+    CONCISE(
+        id = "concise",
+        labelAr = "مختصر وسريع",
+        promptInstruction = "أجب بأقصى اختصار ووضوح في نقاط مباشرة مركّزة دون إطالة."
+    );
 
     companion object {
         fun fromId(id: String?): AiPersona =
@@ -34,9 +51,20 @@ enum class AiPersona(
     }
 }
 
+enum class AiAgentMode(val id: String) {
+    SMART("smart"),
+    DEEP_ANALYSIS("deep_analysis"),
+    DEEP_SEARCH("deep_search");
+
+    companion object {
+        fun fromId(id: String?): AiAgentMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: SMART
+    }
+}
+
 enum class AppFontStyle(val id: String, val labelAr: String) {
-    IBM_PLEX_ARABIC("ibm_plex", "IBM Plex Sans Arabic (شبيه الآيفون)"),
-    SYSTEM_DEFAULT("system", "الخط الافتراضي للنظام"),
+    IBM_PLEX_ARABIC("ibm_plex", "الخط العربي الأنيق"),
+    SYSTEM_DEFAULT("system", "خط النظام الافتراضي"),
     CUSTOM_FILE("custom", "خط مخصص من الجهاز");
 
     companion object {
@@ -62,12 +90,17 @@ data class AppSettings(
     val reasoningEffort: ReasoningEffort = ReasoningEffort.HIGH,
     val autoFallback: Boolean = true,
     val oledPureBlack: Boolean = true,
+    val language: AppLanguage = AppLanguage.ARABIC,
     val fontStyle: AppFontStyle = AppFontStyle.IBM_PLEX_ARABIC,
     val customFontPath: String = "",
     val customFontName: String = "",
+    val hapticGlassEnabled: Boolean = true,
     val autoSpeakReplies: Boolean = false,
     val autoSendVoice: Boolean = false,
     val saveChatHistory: Boolean = true,
+    val autoDeepSearch: Boolean = true,
+    val autoMemory: Boolean = true,
+    val agentMode: AiAgentMode = AiAgentMode.SMART,
     val customMemory: String = "",
     val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
     val persona: AiPersona = AiPersona.DEFAULT,
@@ -81,7 +114,12 @@ data class AppSettings(
 ) {
     companion object {
         const val DEFAULT_SYSTEM_PROMPT =
-            "أنت Mido-Ai، مساعد ذكاء اصطناعي ذكي جدا ودقيق ومفيد. أجب بنفس لغة المستخدم (العربية أو الإنجليزية) بأسلوب واضح ومرتب، واكتب الأكواد داخل كتل Markdown نظيفة."
+            """أنت مساعد ذكي متقدم يعمل بنظام الوكيل التحليلي العميق:
+1. حلّل سؤال المستخدم بعمق قبل الإجابة، وتحقق من كل الجوانب والحالات الخاصة تماماً مثل كبار مهندسي البرمجيات والمحللين.
+2. نظّم شرحك باحترافية عالية باستخدام Markdown نظيف: عناوين واضحة، نقاط مرقمة، جداول مقارنة حقيقية عند وجود مقارنات، وكتل كود واضحة مع اسم اللغة.
+3. عندما يطلب المستخدم تصميم صفحة أو أداة أو لعبة أو واجهة تفاعلية، اكتب كود HTML/CSS/JS كاملاً ومستقلاً داخل كتلة ```html واحدة حتى يتمكن المستخدم من تشغيله ومعاينته فوراً داخل التطبيق.
+4. الصدق والدقة المطلقة: لا تخمّن أو تخترع أي معلومات غير متأكد منها. وإذا شعرت ولو بنسبة 1% أن معلومة ما قد تغيرت أو تحتاج بيانات حديثة من الإنترنت ولم تُرفق لك نتائج بحث بعد، ابدأ ردك بسطر واحد فقط هو: [SEARCH: استعلام البحث الدقيق] بدون أي نص آخر حتى أبحث لك في الويب فوراً ثم تجيب بدقة.
+5. أجب بنفس لغة رسالة المستخدم (العربية أو الإنجليزية) بأسلوب واضح، عملي، ومرتب."""
     }
 }
 
@@ -99,6 +137,7 @@ class SettingsManager(context: Context) {
         val provider = AiProvider.fromId(prefs.getString(KEY_PROVIDER, AiProvider.GROQ.id))
         val modelId = prefs.getString(KEY_MODEL, provider.defaultModel) ?: provider.defaultModel
         val effort = ReasoningEffort.fromValue(prefs.getString(KEY_EFFORT, ReasoningEffort.HIGH.apiValue))
+        val language = AppLanguage.fromId(prefs.getString(KEY_LANGUAGE, AppLanguage.ARABIC.id))
         val customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: ""
         val customFontExists = customFontPath.isNotBlank() && File(customFontPath).isFile
         var fontStyle = AppFontStyle.fromId(prefs.getString(KEY_FONT_STYLE, AppFontStyle.IBM_PLEX_ARABIC.id))
@@ -128,15 +167,20 @@ class SettingsManager(context: Context) {
             reasoningEffort = effort,
             autoFallback = prefs.getBoolean(KEY_AUTO_FALLBACK, true),
             oledPureBlack = prefs.getBoolean(KEY_OLED_BLACK, true),
+            language = language,
             fontStyle = fontStyle,
             customFontPath = if (customFontExists) customFontPath else "",
             customFontName = if (customFontExists) (prefs.getString(KEY_CUSTOM_FONT_NAME, "") ?: "") else "",
+            hapticGlassEnabled = prefs.getBoolean(KEY_HAPTIC_GLASS, true),
             autoSpeakReplies = prefs.getBoolean(KEY_AUTO_SPEAK, false),
             autoSendVoice = prefs.getBoolean(KEY_AUTO_SEND_VOICE, false),
             saveChatHistory = prefs.getBoolean(KEY_SAVE_HISTORY, true),
+            autoDeepSearch = prefs.getBoolean(KEY_AUTO_DEEP_SEARCH, true),
+            autoMemory = prefs.getBoolean(KEY_AUTO_MEMORY, true),
+            agentMode = AiAgentMode.fromId(prefs.getString(KEY_AGENT_MODE, AiAgentMode.SMART.id)),
             customMemory = prefs.getString(KEY_MEMORY, "") ?: "",
             systemPrompt = prefs.getString(KEY_SYSTEM_PROMPT, AppSettings.DEFAULT_SYSTEM_PROMPT)
-                ?: AppSettings.DEFAULT_SYSTEM_PROMPT,
+                ?.takeIf { it.isNotBlank() } ?: AppSettings.DEFAULT_SYSTEM_PROMPT,
             persona = AiPersona.fromId(prefs.getString(KEY_PERSONA, AiPersona.DEFAULT.id)),
             todayRequests = todayRequests,
             dailySoftLimit = DAILY_SOFT_LIMIT,
@@ -163,6 +207,47 @@ class SettingsManager(context: Context) {
     fun setReasoningEffort(effort: ReasoningEffort) {
         prefs.edit().putString(KEY_EFFORT, effort.apiValue).apply()
         _settings.value = _settings.value.copy(reasoningEffort = effort)
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        prefs.edit()
+            .putString(KEY_LANGUAGE, language.id)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(language = language)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setAgentMode(mode: AiAgentMode) {
+        prefs.edit()
+            .putString(KEY_AGENT_MODE, mode.id)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(agentMode = mode)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setAutoDeepSearch(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_AUTO_DEEP_SEARCH, enabled)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(autoDeepSearch = enabled)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setAutoMemory(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_AUTO_MEMORY, enabled)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(autoMemory = enabled)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setHapticGlassEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HAPTIC_GLASS, enabled).apply()
+        _settings.value = _settings.value.copy(hapticGlassEnabled = enabled)
     }
 
     fun setAutoFallback(enabled: Boolean) {
@@ -216,23 +301,23 @@ class SettingsManager(context: Context) {
                         if (read <= 0) break
                         totalBytes += read
                         require(totalBytes <= MAX_CUSTOM_FONT_BYTES) {
-                            "حجم ملف الخط كبير جدا (الحد الأقصى 20 ميجابايت)"
+                            "Font file is too large (max 20 MB)"
                         }
                         output.write(buffer, 0, read)
                     }
                 }
-            } ?: error("تعذر قراءة ملف الخط المحدد")
+            } ?: error("Unable to open selected font file")
 
             if (!hasValidFontHeader(tempFile)) {
                 tempFile.delete()
-                error("الملف المختار ليس ملف خط TTF أو OTF صالح")
+                error("Invalid TTF or OTF font header")
             }
 
             try {
                 Typeface.createFromFile(tempFile)
             } catch (e: Exception) {
                 tempFile.delete()
-                throw IllegalArgumentException("ملف الخط تالف أو غير مدعوم على النظام", e)
+                throw IllegalArgumentException("Corrupted or unsupported font file", e)
             }
 
             // Unique timestamped path ensures Compose remember(fontStyle, customFontPath) reloads immediately.
@@ -342,6 +427,23 @@ class SettingsManager(context: Context) {
         onSyncedSettingsChanged?.invoke()
     }
 
+    fun appendAutoMemoryFact(fact: String): Boolean {
+        val clean = fact.trim().take(240)
+        if (clean.isBlank() || !_settings.value.autoMemory) return false
+        val currentLines = _settings.value.customMemory
+            .lines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableList()
+        if (currentLines.any { it.equals(clean, ignoreCase = true) || it.contains(clean, ignoreCase = true) }) {
+            return false
+        }
+        currentLines.add("- $clean")
+        val updated = currentLines.takeLast(25).joinToString("\n")
+        updateMemoryAndPrompt(updated, _settings.value.systemPrompt)
+        return true
+    }
+
     fun saveUserApiKeys(provider: AiProvider, rawKeysInput: String) {
         val normalized = rawKeysInput.trim()
         crypto.putEncryptedString("api_keys_${provider.id}", normalized)
@@ -414,10 +516,6 @@ class SettingsManager(context: Context) {
     fun hasBuiltInSecret(provider: AiProvider): Boolean =
         parseKeyList(getBuiltInSecretRaw(provider)).isNotEmpty()
 
-    /**
-     * Returns all active API keys for a provider:
-     * user-entered keys (encrypted locally) first, followed by GitHub Secret BuildConfig keys.
-     */
     fun getEffectiveKeys(provider: AiProvider): List<String> {
         val userList = parseKeyList(_settings.value.userKeys[provider].orEmpty())
         val builtInList = parseKeyList(getBuiltInSecretRaw(provider))
@@ -450,10 +548,16 @@ class SettingsManager(context: Context) {
         autoFallback: Boolean,
         autoSpeakReplies: Boolean,
         autoSendVoice: Boolean,
+        languageId: String = "",
+        agentModeId: String = "",
+        autoDeepSearch: Boolean = true,
+        autoMemory: Boolean = true,
         cloudUpdatedAt: Long
     ) {
         val current = _settings.value
         val resolvedPersona = AiPersona.fromId(personaId)
+        val resolvedLanguage = if (languageId.isNotBlank()) AppLanguage.fromId(languageId) else current.language
+        val resolvedAgentMode = if (agentModeId.isNotBlank()) AiAgentMode.fromId(agentModeId) else current.agentMode
         val resolvedFont = AppFontStyle.fromId(fontStyleId).let { style ->
             if (style == AppFontStyle.CUSTOM_FILE && current.customFontPath.isBlank()) {
                 AppFontStyle.IBM_PLEX_ARABIC
@@ -468,6 +572,10 @@ class SettingsManager(context: Context) {
             .putString(KEY_MEMORY, cleanMem.trim())
             .putString(KEY_SYSTEM_PROMPT, cleanPrompt.trim())
             .putString(KEY_PERSONA, resolvedPersona.id)
+            .putString(KEY_LANGUAGE, resolvedLanguage.id)
+            .putString(KEY_AGENT_MODE, resolvedAgentMode.id)
+            .putBoolean(KEY_AUTO_DEEP_SEARCH, autoDeepSearch)
+            .putBoolean(KEY_AUTO_MEMORY, autoMemory)
             .putString(KEY_FONT_STYLE, resolvedFont.id)
             .putBoolean(KEY_OLED_BLACK, oledPureBlack)
             .putBoolean(KEY_AUTO_FALLBACK, autoFallback)
@@ -480,6 +588,10 @@ class SettingsManager(context: Context) {
             customMemory = cleanMem.trim(),
             systemPrompt = cleanPrompt.trim(),
             persona = resolvedPersona,
+            language = resolvedLanguage,
+            agentMode = resolvedAgentMode,
+            autoDeepSearch = autoDeepSearch,
+            autoMemory = autoMemory,
             fontStyle = resolvedFont,
             oledPureBlack = oledPureBlack,
             autoFallback = autoFallback,
@@ -505,9 +617,10 @@ class SettingsManager(context: Context) {
         )
     }
 
-    fun getFormattedResetDateAr(): String {
+    fun getFormattedResetDate(language: AppLanguage = _settings.value.language): String {
         val tomorrow = LocalDate.now().plusDays(1)
-        val formatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ar"))
+        val locale = if (language == AppLanguage.ARABIC) Locale.forLanguageTag("ar") else Locale.ENGLISH
+        val formatter = DateTimeFormatter.ofPattern("d MMMM yyyy", locale)
         return tomorrow.format(formatter)
     }
 
@@ -517,7 +630,7 @@ class SettingsManager(context: Context) {
         if (lastSeen == current) return null
         prefs.edit().putInt(KEY_LAST_SEEN_VERSION_CODE, current).apply()
         if (lastSeen in 1 until current) {
-            return BuildConfig.BUILD_CHANGELOG.trim().ifBlank { "تحسينات عامة وإصلاح أخطاء" }
+            return BuildConfig.BUILD_CHANGELOG.trim().ifBlank { null }
         }
         return null
     }
@@ -534,6 +647,11 @@ class SettingsManager(context: Context) {
         private const val KEY_EFFORT = "reasoning_effort"
         private const val KEY_AUTO_FALLBACK = "auto_fallback"
         private const val KEY_OLED_BLACK = "oled_pure_black"
+        private const val KEY_LANGUAGE = "app_language"
+        private const val KEY_AGENT_MODE = "ai_agent_mode"
+        private const val KEY_AUTO_DEEP_SEARCH = "auto_deep_search"
+        private const val KEY_AUTO_MEMORY = "auto_memory"
+        private const val KEY_HAPTIC_GLASS = "haptic_glass_enabled"
         private const val KEY_FONT_STYLE = "app_font_style"
         private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
         private const val KEY_CUSTOM_FONT_NAME = "custom_font_name"
