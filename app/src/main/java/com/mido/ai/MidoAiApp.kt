@@ -101,18 +101,29 @@ class MidoAiApp : Application() {
         }
     }
 
-    fun getLastCrashReport(): String? = startupInitError
-        ?: runCatching {
-            File(filesDir, CrashFallbackActivity.CRASH_FILE_NAME)
-                .takeIf { it.isFile }
-                ?.readText()
-                ?.takeIf { it.isNotBlank() }
-        }.getOrNull()
-        ?: runCatching {
-            getSharedPreferences(CrashFallbackActivity.CRASH_PREFS, Context.MODE_PRIVATE)
-                .getString(CrashFallbackActivity.KEY_LAST_CRASH, null)
-                ?.takeIf { it.isNotBlank() }
-        }.getOrNull()
+    fun getLastCrashReport(): String? {
+        val currentTag = "(${BuildConfig.VERSION_CODE})"
+        val raw = startupInitError
+            ?: runCatching {
+                File(filesDir, CrashFallbackActivity.CRASH_FILE_NAME)
+                    .takeIf { it.isFile }
+                    ?.readText()
+                    ?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+            ?: runCatching {
+                getSharedPreferences(CrashFallbackActivity.CRASH_PREFS, Context.MODE_PRIVATE)
+                    .getString(CrashFallbackActivity.KEY_LAST_CRASH, null)
+                    ?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+            ?: return null
+
+        val firstLine = raw.lineSequence().firstOrNull().orEmpty()
+        if (firstLine.startsWith("App:") && !firstLine.contains(currentTag)) {
+            clearLastCrashReport()
+            return null
+        }
+        return raw
+    }
 
     fun clearLastCrashReport() {
         startupInitError = null

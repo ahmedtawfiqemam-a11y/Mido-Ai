@@ -12,466 +12,861 @@ enum class AppLanguage(val id: String, val nativeName: String, val isRtl: Boolea
     }
 }
 
-data class AppStrings(
-    val appDisplayName: String,
-    val welcomeTitle: String,
-    val welcomeSuggestions: List<String>,
-    val askPlaceholder: String,
-    val menuDesc: String,
-    val newChatDesc: String,
-    val moreDesc: String,
-    val closeDesc: String,
-    val sendDesc: String,
-    val stopDesc: String,
-    val voiceRecordDesc: String,
-    val attachDesc: String,
+interface AppStrings {
+
+    val appDisplayName: String
+
+    val welcomeTitle: String
+
+    val welcomeSuggestions: List<String>
+
+    val askPlaceholder: String
+
+    val menuDesc: String
+
+    val newChatDesc: String
+
+    val moreDesc: String
+
+    val closeDesc: String
+
+    val sendDesc: String
+
+    val stopDesc: String
+
+    val voiceRecordDesc: String
+
+    val attachDesc: String
+
 
     // Top Menu
-    val menuSettingsKeys: String,
-    val menuExportChat: String,
-    val menuNewChat: String,
-    val menuAboutApp: String,
-    val toastNoMessagesExport: String,
-    val exportTitle: String,
+    val menuSettingsKeys: String
+
+    val menuExportChat: String
+
+    val menuNewChat: String
+
+    val menuAboutApp: String
+
+    val toastNoMessagesExport: String
+
+    val exportTitle: String
+
 
     // Composer & Search & Agent Modes
-    val modeSmart: String,
-    val modeDeepThink: String,
-    val modeDeepSearch: String,
-    val deepSearchChip: String,
-    val deepSearchSearching: String,
-    val deepSearchAutoBanner: (Int) -> String,
-    val memorySavedBanner: (String) -> String,
-    val preparingAttachment: String,
-    val recordingHint: String,
-    val transcribingHint: String,
-    val cancel: String,
-    val removeAttachmentDesc: String,
-    val micPermissionNeeded: String,
+    val modeSmart: String
+
+    val modeDeepThink: String
+
+    val modeDeepSearch: String
+
+    val deepSearchChip: String
+
+    val deepSearchSearching: String
+
+    val deepSearchAutoBanner: (Int) -> String
+
+    val memorySavedBanner: (String) -> String
+
+    val preparingAttachment: String
+
+    val recordingHint: String
+
+    val transcribingHint: String
+
+    val cancel: String
+
+    val removeAttachmentDesc: String
+
+    val micPermissionNeeded: String
+
 
     // Attachment Sheet (Liquid Glass)
-    val attachSheetTitle: String,
-    val attachCamera: String,
-    val attachGallery: String,
-    val attachVideo: String,
-    val attachPasteTitle: String,
-    val attachPasteSub: String,
-    val attachAnyFileTitle: String,
-    val attachAnyFileSub: String,
-    val toastNoClipboardImage: String,
+    val attachSheetTitle: String
+
+    val attachCamera: String
+
+    val attachGallery: String
+
+    val attachVideo: String
+
+    val attachPasteTitle: String
+
+    val attachPasteSub: String
+
+    val attachAnyFileTitle: String
+
+    val attachAnyFileSub: String
+
+    val toastNoClipboardImage: String
+
 
     // Drawer
-    val activeProvidersCount: (Int) -> String,
-    val searchChatsPlaceholder: String,
-    val actionAnalyzeImage: String,
-    val actionPromptLibrary: String,
-    val actionCustomize: String,
-    val actionModels: String,
-    val actionUsageLimits: String,
-    val actionSettings: String,
-    val noSearchMatches: String,
-    val noSavedChats: String,
-    val showAllChats: String,
-    val showLessChats: String,
-    val deleteChatDesc: String,
-    val newChatPill: String,
-    val defaultInitials: String,
+    val activeProvidersCount: (Int) -> String
+
+    val searchChatsPlaceholder: String
+
+    val actionAnalyzeImage: String
+
+    val actionPromptLibrary: String
+
+    val actionCustomize: String
+
+    val actionModels: String
+
+    val actionUsageLimits: String
+
+    val actionSettings: String
+
+    val noSearchMatches: String
+
+    val noSavedChats: String
+
+    val showAllChats: String
+
+    val showLessChats: String
+
+    val deleteChatDesc: String
+
+    val newChatPill: String
+
+    val defaultInitials: String
+
 
     // Prompt Library
-    val promptLibraryTitle: String,
-    val promptLibraryItems: List<Pair<String, String>>,
+    val promptLibraryTitle: String
+
+    val promptLibraryItems: List<Pair<String
+ String>>
+
 
     // Model Picker Sheet (Compact Liquid Glass, no custom model input)
-    val modelPickerTitle: String,
-    val refreshModels: String,
-    val thinkingLevelLabel: String,
-    val autoSwitchLabel: String,
-    val reasoningLow: String,
-    val reasoningMedium: String,
-    val reasoningHigh: String,
+    val modelPickerTitle: String
+
+    val refreshModels: String
+
+    val thinkingLevelLabel: String
+
+    val autoSwitchLabel: String
+
+    val reasoningLow: String
+
+    val reasoningMedium: String
+
+    val reasoningHigh: String
+
 
     // Provider Localized Names & Subtitles
-    val providerNames: Map<String, String>,
-    val providerSubtitles: Map<String, String>,
-    val modelBadges: Map<String, String>,
-    val arabicModelNames: Map<String, String>,
+    val providerNames: Map<String
+ String>
+
+    val providerSubtitles: Map<String
+ String>
+
+    val modelBadges: Map<String
+ String>
+
+    val arabicModelNames: Map<String
+ String>
+
 
     // Message Bubble & Markdown & Code Runner
-    val thinkingInProgress: String,
-    val modelThinkingHeader: String,
-    val writingReply: String,
-    val copy: String,
-    val copied: String,
-    val listen: String,
-    val stopListen: String,
-    val regenerate: String,
-    val runProject: String,
-    val codeGenericLabel: String,
-    val verifiedSourcesTitle: String,
+    val thinkingInProgress: String
+
+    val modelThinkingHeader: String
+
+    val writingReply: String
+
+    val copy: String
+
+    val copied: String
+
+    val listen: String
+
+    val stopListen: String
+
+    val regenerate: String
+
+    val runProject: String
+
+    val codeGenericLabel: String
+
+    val verifiedSourcesTitle: String
+
 
     // Project Runner Sandbox
-    val sandboxTitle: String,
-    val sandboxMobileView: String,
-    val sandboxDesktopView: String,
-    val sandboxRefresh: String,
-    val sandboxConsole: String,
-    val sandboxOpenTermux: String,
-    val sandboxTermuxMissing: String,
-    val sandboxShareHtml: String,
+    val sandboxTitle: String
+
+    val sandboxMobileView: String
+
+    val sandboxDesktopView: String
+
+    val sandboxRefresh: String
+
+    val sandboxConsole: String
+
+    val sandboxOpenTermux: String
+
+    val sandboxTermuxMissing: String
+
+    val sandboxShareHtml: String
+
 
     // Settings Screens
-    val pageMain: String,
-    val pageAccount: String,
-    val pageCustomize: String,
-    val pageUsage: String,
-    val pageGeneral: String,
-    val pageVoice: String,
-    val pageProviders: String,
-    val pageStorage: String,
-    val pageUpdates: String,
+    val pageMain: String
 
-    val searchSettingsPlaceholder: String,
-    val noSettingsFound: (String) -> String,
-    val accountNotSignedIn: String,
-    val languageTitle: String,
-    val currentFontIbm: String,
-    val currentFontSystem: String,
-    val currentFontCustom: String,
-    val navAccount: String,
-    val navGeneral: String,
-    val navCustomize: String,
-    val navUsage: String,
-    val navUpdates: String,
-    val navVoice: String,
-    val navSecurityKeys: String,
-    val navStorage: String,
-    val navHistoryData: String,
+    val pageAccount: String
+
+    val pageCustomize: String
+
+    val pageUsage: String
+
+    val pageGeneral: String
+
+    val pageVoice: String
+
+    val pageProviders: String
+
+    val pageStorage: String
+
+    val pageUpdates: String
+
+
+    val searchSettingsPlaceholder: String
+
+    val noSettingsFound: (String) -> String
+
+    val accountNotSignedIn: String
+
+    val languageTitle: String
+
+    val currentFontIbm: String
+
+    val currentFontSystem: String
+
+    val currentFontCustom: String
+
+    val navAccount: String
+
+    val navGeneral: String
+
+    val navCustomize: String
+
+    val navUsage: String
+
+    val navUpdates: String
+
+    val navVoice: String
+
+    val navSecurityKeys: String
+
+    val navStorage: String
+
+    val navHistoryData: String
+
 
     // General Settings
-    val oledBlackTitle: String,
-    val appFontTitle: String,
-    val autoSwitchProvidersTitle: String,
-    val autoDeepSearchTitle: String,
-    val autoDeepSearchSub: String,
-    val autoMemoryTitle: String,
-    val autoMemorySub: String,
-    val hapticGlassTitle: String,
+    val oledBlackTitle: String
+
+    val appFontTitle: String
+
+    val autoSwitchProvidersTitle: String
+
+    val autoDeepSearchTitle: String
+
+    val autoDeepSearchSub: String
+
+    val autoMemoryTitle: String
+
+    val autoMemorySub: String
+
+    val hapticGlassTitle: String
+
 
     // Voice Settings
-    val autoSpeakTitle: String,
-    val autoSendVoiceTitle: String,
+    val autoSpeakTitle: String
+
+    val autoSendVoiceTitle: String
+
 
     // Providers Status
-    val statusEnabledCount: (Int) -> String,
-    val statusUserKeyCount: (Int) -> String,
-    val statusDisabled: String,
+    val statusEnabledCount: (Int) -> String
+
+    val statusUserKeyCount: (Int) -> String
+
+    val statusDisabled: String
+
 
     // Customize Screen
-    val customizePluginsTitle: String,
-    val customizePluginsValue: (Int) -> String,
-    val customizeMemoryTitle: String,
-    val customizeMemoryActive: String,
-    val customizePersonaTitle: String,
-    val customizeAgentModeTitle: String,
-    val customizeThemeOledValueOn: String,
-    val customizeThemeOledValueOff: String,
-    val customizeVaultTitle: String,
-    val customizeVaultCount: (Int) -> String,
-    val customizeAutoUpdateTitle: String,
-    val statusOn: String,
-    val statusOff: String,
+    val customizePluginsTitle: String
+
+    val customizePluginsValue: (Int) -> String
+
+    val customizeMemoryTitle: String
+
+    val customizeMemoryActive: String
+
+    val customizePersonaTitle: String
+
+    val customizeAgentModeTitle: String
+
+    val customizeThemeOledValueOn: String
+
+    val customizeThemeOledValueOff: String
+
+    val customizeVaultTitle: String
+
+    val customizeVaultCount: (Int) -> String
+
+    val customizeAutoUpdateTitle: String
+
+    val statusOn: String
+
+    val statusOff: String
+
 
     // Usage Limits Screen
-    val usageAgentHeader: String,
-    val usageLimitTitle: String,
-    val usageRemainingPercent: (Int) -> String,
-    val usageResetInfo: (String, Int, Int) -> String,
-    val usageFreeProvidersHeader: String,
-    val usageFreeProvidersDesc: (Int) -> String,
-    val usageManageKeysTap: String,
+    val usageAgentHeader: String
+
+    val usageLimitTitle: String
+
+    val usageRemainingPercent: (Int) -> String
+
+    val usageResetInfo: (String, Int, Int) -> String
+
+    val usageFreeProvidersHeader: String
+
+    val usageFreeProvidersDesc: (Int) -> String
+
+    val usageManageKeysTap: String
+
 
     // Storage Screen
-    val storageSaveHistory: String,
-    val storageClearAll: String,
-    val storageClearConfirmTitle: String,
-    val storageClearConfirmBody: String,
-    val storageDeleteAllBtn: String,
+    val storageSaveHistory: String
+
+    val storageClearAll: String
+
+    val storageClearConfirmTitle: String
+
+    val storageClearConfirmBody: String
+
+    val storageDeleteAllBtn: String
+
 
     // Updates Screen & Dialogs
-    val updatesAutoCheck: String,
-    val updatesCheckNow: String,
-    val updatesChecking: String,
-    val updatesRepoTitle: String,
-    val updatesWhatsNew: String,
-    val updatesUpToDateToast: (String) -> String,
-    val updatesAvailableTitle: String,
-    val updatesForcedTitle: String,
-    val updatesNewVersion: (String) -> String,
-    val updatesCurrentVersion: (String) -> String,
-    val updatesWhatsNewHeader: String,
-    val updatesDownloading: (Int) -> String,
-    val updatesInstallPermHint: String,
-    val updatesUpdateNowBtn: String,
-    val updatesInstallNowBtn: String,
-    val updatesAllowInstallBtn: String,
-    val updatesLaterBtn: String,
-    val updatesDoneTitle: (String) -> String,
-    val updatesReleaseTitle: (String) -> String,
-    val updatesAwesomeBtn: String,
-    val updatesDefaultNotes: String,
+    val updatesAutoCheck: String
+
+    val updatesCheckNow: String
+
+    val updatesChecking: String
+
+    val updatesRepoTitle: String
+
+    val updatesWhatsNew: String
+
+    val updatesUpToDateToast: (String) -> String
+
+    val updatesAvailableTitle: String
+
+    val updatesForcedTitle: String
+
+    val updatesNewVersion: (String) -> String
+
+    val updatesCurrentVersion: (String) -> String
+
+    val updatesWhatsNewHeader: String
+
+    val updatesDownloading: (Int) -> String
+
+    val updatesInstallPermHint: String
+
+    val updatesUpdateNowBtn: String
+
+    val updatesInstallNowBtn: String
+
+    val updatesAllowInstallBtn: String
+
+    val updatesLaterBtn: String
+
+    val updatesDoneTitle: (String) -> String
+
+    val updatesReleaseTitle: (String) -> String
+
+    val updatesAwesomeBtn: String
+
+    val updatesDefaultNotes: String
+
 
     // Account Sync Screen
-    val cloudUserDefault: String,
-    val cloudSyncing: String,
-    val cloudIdleSaved: String,
-    val cloudBackupTitle: String,
-    val cloudBackupDesc: String,
-    val cloudNotConfiguredWarn: String,
-    val cloudGoogleBtn: String,
-    val cloudEmailBtn: String,
-    val cloudSyncNowBtn: String,
-    val cloudSyncingNowBtn: String,
-    val cloudSignOutBtn: String,
-    val cloudWelcomeToast: (String) -> String,
-    val cloudSignedOutToast: String,
+    val cloudUserDefault: String
+
+    val cloudSyncing: String
+
+    val cloudIdleSaved: String
+
+    val cloudBackupTitle: String
+
+    val cloudBackupDesc: String
+
+    val cloudNotConfiguredWarn: String
+
+    val cloudGoogleBtn: String
+
+    val cloudEmailBtn: String
+
+    val cloudSyncNowBtn: String
+
+    val cloudSyncingNowBtn: String
+
+    val cloudSignOutBtn: String
+
+    val cloudWelcomeToast: (String) -> String
+
+    val cloudSignedOutToast: String
+
 
     // Dialogs & Developer Info
-    val devTitle: String,
-    val devNameLabel: String,
-    val devNameValue: String,
-    val devPhoneLabel: String,
-    val devPhoneValue: String,
-    val devTelegramLabel: String,
-    val devTelegramValue: String,
-    val devCopyPhoneBtn: String,
-    val devCallBtn: String,
-    val devOpenTelegramBtn: String,
-    val devFooterSummary: String,
-    val devCopiedPhoneToast: String,
-    val devCopiedTelegramToast: String,
-    val okBtn: String,
-    val saveBtn: String,
-    val closeBtn: String,
+    val devTitle: String
+
+    val devNameLabel: String
+
+    val devNameValue: String
+
+    val devPhoneLabel: String
+
+    val devPhoneValue: String
+
+    val devTelegramLabel: String
+
+    val devTelegramValue: String
+
+    val devCopyPhoneBtn: String
+
+    val devCallBtn: String
+
+    val devOpenTelegramBtn: String
+
+    val devFooterSummary: String
+
+    val devCopiedPhoneToast: String
+
+    val devCopiedTelegramToast: String
+
+    val okBtn: String
+
+    val saveBtn: String
+
+    val closeBtn: String
+
 
     // Key Editor, Font, Persona, Memory, Repo, Email Dialogs
-    val apiKeyBuiltInSecretBadge: String,
-    val apiKeyFieldLabel: String,
-    val apiKeyFieldHint: String,
-    val apiKeyTestBtn: String,
-    val apiKeyTesting: String,
-    val memoryDialogTitle: String,
-    val memoryFieldLabel: String,
-    val memoryFieldHint: String,
-    val systemPromptFieldLabel: String,
-    val memorySavedToast: String,
-    val personaDialogTitle: String,
-    val personaDialogDesc: String,
-    val personaLabels: Map<String, String>,
-    val agentModeDialogTitle: String,
-    val agentModeLabels: Map<String, String>,
-    val agentModeDescs: Map<String, String>,
-    val fontDialogTitle: String,
-    val fontStyleLabels: Map<String, String>,
-    val fontImportBtn: String,
-    val fontActivatedToast: (String) -> String,
-    val fontLoadErrorToast: String,
-    val repoDialogTitle: String,
-    val repoFieldLabel: String,
-    val repoUpdatedToast: String,
-    val emailAuthSignInTitle: String,
-    val emailAuthSignUpTitle: String,
-    val emailAuthLoginTab: String,
-    val emailAuthCreateTab: String,
-    val emailAuthNameLabel: String,
-    val emailAuthEmailLabel: String,
-    val emailAuthPassLabel: String,
-    val emailAuthActionLogin: String,
-    val emailAuthActionCreate: String,
-    val emailAuthGenericError: String,
+    val apiKeyBuiltInSecretBadge: String
+
+    val apiKeyFieldLabel: String
+
+    val apiKeyFieldHint: String
+
+    val apiKeyTestBtn: String
+
+    val apiKeyTesting: String
+
+    val memoryDialogTitle: String
+
+    val memoryFieldLabel: String
+
+    val memoryFieldHint: String
+
+    val systemPromptFieldLabel: String
+
+    val memorySavedToast: String
+
+    val personaDialogTitle: String
+
+    val personaDialogDesc: String
+
+    val personaLabels: Map<String
+ String>
+
+    val agentModeDialogTitle: String
+
+    val agentModeLabels: Map<String
+ String>
+
+    val agentModeDescs: Map<String
+ String>
+
+    val fontDialogTitle: String
+
+    val fontStyleLabels: Map<String
+ String>
+
+    val fontImportBtn: String
+
+    val fontActivatedToast: (String) -> String
+
+    val fontLoadErrorToast: String
+
+    val repoDialogTitle: String
+
+    val repoFieldLabel: String
+
+    val repoUpdatedToast: String
+
+    val emailAuthSignInTitle: String
+
+    val emailAuthSignUpTitle: String
+
+    val emailAuthLoginTab: String
+
+    val emailAuthCreateTab: String
+
+    val emailAuthNameLabel: String
+
+    val emailAuthEmailLabel: String
+
+    val emailAuthPassLabel: String
+
+    val emailAuthActionLogin: String
+
+    val emailAuthActionCreate: String
+
+    val emailAuthGenericError: String
+
 
     // ViewModel Status & Errors
-    val bannerChatsCleared: String,
-    val bannerAttachImageError: String,
-    val bannerAttachFileError: String,
-    val bannerRecordingStarted: String,
-    val bannerMicStartError: String,
-    val bannerRecordingShort: String,
-    val bannerTranscribing: String,
-    val bannerTranscribeFailed: String,
-    val bannerModelsRefreshed: (Int, String) -> String,
-    val bannerModelsRefreshFailed: String,
-    val bannerRepoEmpty: String,
-    val bannerGithubError: String,
-    val bannerDownloadError: String,
-    val bannerSwitchingProvider: (String) -> String,
-    val bannerFallbackFailed: String,
-    val bannerNoApiKeys: String,
+    val bannerChatsCleared: String
+
+    val bannerAttachImageError: String
+
+    val bannerAttachFileError: String
+
+    val bannerRecordingStarted: String
+
+    val bannerMicStartError: String
+
+    val bannerRecordingShort: String
+
+    val bannerTranscribing: String
+
+    val bannerTranscribeFailed: String
+
+    val bannerModelsRefreshed: (Int, String) -> String
+
+    val bannerModelsRefreshFailed: String
+
+    val bannerRepoEmpty: String
+
+    val bannerGithubError: String
+
+    val bannerDownloadError: String
+
+    val bannerSwitchingProvider: (String) -> String
+
+    val bannerFallbackFailed: String
+
+    val bannerNoApiKeys: String
+
 
     // v1.0.5 Features: Drawer Recents, Actions, Artifacts, Appearance, Accent, Notifications, Profile, Image Studio
-    val drawerRecentsHeader: String,
-    val drawerViewAll: String,
-    val drawerShowLess: String,
-    val drawerDeleteAction: String,
-    val drawerExportAction: String,
-    val shareAction: String,
-    val helpfulAction: String,
-    val notHelpfulAction: String,
-    val artifactCodeType: String,
-    val artifactDocType: String,
-    val artifactFileType: String,
-    val artifactLinesCount: (Int) -> String,
-    val artifactSaveAction: String,
-    val artifactSavedToast: String,
-    val colorModeTitle: String,
-    val colorModeLight: String,
-    val colorModeDark: String,
-    val colorModeSystem: String,
-    val fontStyleRowTitle: String,
-    val accentColorTitle: String,
-    val accentColorLabels: Map<String, String>,
-    val hapticFeedbackLabel: String,
-    val hapticFeedbackSub: String,
-    val completionSectionTitle: String,
-    val completionNotifyTitle: String,
-    val completionNotifySub: String,
-    val completionSoundTitle: String,
-    val completionSoundLabels: Map<String, String>,
-    val completionPickSoundBtn: String,
-    val completionTestSoundBtn: String,
-    val completionCustomSoundPicked: (String) -> String,
-    val completionNotifyReadyTitle: String,
-    val profilePageTitle: String,
-    val profileEditPhotoBtn: String,
-    val profileChoosePhotoAction: String,
-    val profileRemovePhotoAction: String,
-    val profileFullNameLabel: String,
-    val profileNicknameLabel: String,
-    val profileNicknamePlaceholder: String,
-    val profileNicknameHelper: String,
-    val profileInstructionsTitle: String,
-    val profileInstructionsPlaceholder: String,
-    val profileInstructionsHelper: String,
-    val profileDeleteAccountBtn: String,
-    val profileDeleteAccountConfirmTitle: String,
-    val profileDeleteAccountConfirmBody: String,
-    val profileSavedToast: String,
-    val profileDeletedToast: String,
-    val profilePhotoUpdatedToast: String,
-    val profilePhotoRemovedToast: String,
-    val imageViewerEditBtn: String,
-    val imageEditorPinTab: String,
-    val imageEditorCropTab: String,
-    val imageEditorRotateBtn: String,
-    val imageEditorResetCropBtn: String,
-    val imageEditorPinHint: String,
-    val imageEditorCommentLabel: (Int) -> String,
-    val imageEditorCommentPlaceholder: String,
-    val imageEditorDeletePinDesc: String,
-    val imageEditorApplyBtn: String,
-    val imageEditorPinBadgeCount: (Int) -> String,
-    val imageEditorRatioFree: String,
-    val queueSendDesc: String,
-    val queueWindowTitle: (Int) -> String,
-    val queueOpenPillLabel: (Int) -> String,
-    val queueHideWindowDesc: String,
-    val queueClearAll: String
-)
+    val drawerRecentsHeader: String
 
-val ArStrings = AppStrings(
-    appDisplayName = "ميدو الذكي",
-    welcomeTitle = "مرحباً",
-    welcomeSuggestions = listOf(
+    val drawerViewAll: String
+
+    val drawerShowLess: String
+
+    val drawerDeleteAction: String
+
+    val drawerExportAction: String
+
+    val shareAction: String
+
+    val helpfulAction: String
+
+    val notHelpfulAction: String
+
+    val artifactCodeType: String
+
+    val artifactDocType: String
+
+    val artifactFileType: String
+
+    val artifactLinesCount: (Int) -> String
+
+    val artifactSaveAction: String
+
+    val artifactSavedToast: String
+
+    val colorModeTitle: String
+
+    val colorModeLight: String
+
+    val colorModeDark: String
+
+    val colorModeSystem: String
+
+    val fontStyleRowTitle: String
+
+    val accentColorTitle: String
+
+    val accentColorLabels: Map<String
+ String>
+
+    val hapticFeedbackLabel: String
+
+    val hapticFeedbackSub: String
+
+    val completionSectionTitle: String
+
+    val completionNotifyTitle: String
+
+    val completionNotifySub: String
+
+    val completionSoundTitle: String
+
+    val completionSoundLabels: Map<String
+ String>
+
+    val completionPickSoundBtn: String
+
+    val completionTestSoundBtn: String
+
+    val completionCustomSoundPicked: (String) -> String
+
+    val completionNotifyReadyTitle: String
+
+    val profilePageTitle: String
+
+    val profileEditPhotoBtn: String
+
+    val profileChoosePhotoAction: String
+
+    val profileRemovePhotoAction: String
+
+    val profileFullNameLabel: String
+
+    val profileNicknameLabel: String
+
+    val profileNicknamePlaceholder: String
+
+    val profileNicknameHelper: String
+
+    val profileInstructionsTitle: String
+
+    val profileInstructionsPlaceholder: String
+
+    val profileInstructionsHelper: String
+
+    val profileDeleteAccountBtn: String
+
+    val profileDeleteAccountConfirmTitle: String
+
+    val profileDeleteAccountConfirmBody: String
+
+    val profileSavedToast: String
+
+    val profileDeletedToast: String
+
+    val profilePhotoUpdatedToast: String
+
+    val profilePhotoRemovedToast: String
+
+    val imageViewerEditBtn: String
+
+    val imageEditorPinTab: String
+
+    val imageEditorCropTab: String
+
+    val imageEditorRotateBtn: String
+
+    val imageEditorResetCropBtn: String
+
+    val imageEditorPinHint: String
+
+    val imageEditorCommentLabel: (Int) -> String
+
+    val imageEditorCommentPlaceholder: String
+
+    val imageEditorDeletePinDesc: String
+
+    val imageEditorApplyBtn: String
+
+    val imageEditorPinBadgeCount: (Int) -> String
+
+    val imageEditorRatioFree: String
+
+    val queueSendDesc: String
+
+    val queueWindowTitle: (Int) -> String
+
+    val queueOpenPillLabel: (Int) -> String
+
+    val queueHideWindowDesc: String
+
+    val queueClearAll: String
+}
+
+val ArStrings: AppStrings = object : AppStrings {
+
+    override val appDisplayName = "ميدو الذكي"
+
+    override val welcomeTitle = "مرحباً"
+
+    override val welcomeSuggestions = listOf(
         "اشرح لي فكرة معقدة ببساطة",
         "صمّم لي أداة ويب تفاعلية",
         "لخّص لي نصاً في نقاط سريعة",
         "ابحث عن أحدث التقنيات اليوم"
-    ),
-    askPlaceholder = "اسأل أي شيء أو الصق صورة...",
-    menuDesc = "القائمة",
-    newChatDesc = "محادثة جديدة",
-    moreDesc = "خيارات إضافية",
-    closeDesc = "إغلاق",
-    sendDesc = "إرسال",
-    stopDesc = "إيقاف",
-    voiceRecordDesc = "تسجيل صوتي",
-    attachDesc = "إرفاق ملف أو صورة",
+    )
 
-    menuSettingsKeys = "الإعدادات والمفاتيح",
-    menuExportChat = "تصدير المحادثة",
-    menuNewChat = "محادثة جديدة",
-    menuAboutApp = "معلومات المطور",
-    toastNoMessagesExport = "لا توجد رسائل للتصدير بعد",
-    exportTitle = "مشاركة المحادثة",
+    override val askPlaceholder = "اسأل أي شيء أو الصق صورة..."
 
-    modeSmart = "ذكي",
-    modeDeepThink = "تحليل عميق",
-    modeDeepSearch = "بحث عميق",
-    deepSearchChip = "بحث ويب",
-    deepSearchSearching = "جاري البحث العميق في الويب وتوثيق المصادر...",
-    deepSearchAutoBanner = { count -> "تم البحث التلقائي في $count مصادر حية لتوثيق الإجابة" },
-    memorySavedBanner = { fact -> "تم الحفظ في الذاكرة: $fact" },
-    preparingAttachment = "جاري تجهيز وتحليل المرفق...",
-    recordingHint = "جاري التسجيل الصوتي... اضغط إرسال أو تم",
-    transcribingHint = "جاري تحويل الصوت إلى نص بدقة...",
-    cancel = "إلغاء",
-    removeAttachmentDesc = "إزالة المرفق",
-    micPermissionNeeded = "يرجى منح إذن الميكروفون للتسجيل الصوتي",
+    override val menuDesc = "القائمة"
 
-    attachSheetTitle = "إضافة للمحادثة",
-    attachCamera = "الكاميرا",
-    attachGallery = "الصور",
-    attachVideo = "فيديو",
-    attachPasteTitle = "لصق صورة من الحافظة",
-    attachPasteSub = "إدراج فوري للصورة المنسوخة مباشرة",
-    attachAnyFileTitle = "ملف أو مستند أو صوت",
-    attachAnyFileSub = "يدعم المستندات والملفات المضغوطة والبرمجة والصوتيات",
-    toastNoClipboardImage = "لا توجد صورة منسوخة في الحافظة حالياً",
+    override val newChatDesc = "محادثة جديدة"
 
-    activeProvidersCount = { n -> "$n مزودين نشطين" },
-    searchChatsPlaceholder = "بحث في المحادثات...",
-    actionAnalyzeImage = "تحليل صورة",
-    actionPromptLibrary = "مكتبة الأوامر",
-    actionCustomize = "تخصيص الذكاء",
-    actionModels = "النماذج والمزودين",
-    actionUsageLimits = "الاستخدام والحدود",
-    actionSettings = "الإعدادات",
-    noSearchMatches = "لا توجد محادثات مطابقة",
-    noSavedChats = "لا توجد محادثات سابقة بعد",
-    showAllChats = "عرض كل المحادثات...",
-    showLessChats = "عرض أقل...",
-    deleteChatDesc = "حذف المحادثة",
-    newChatPill = "محادثة جديدة",
-    defaultInitials = "م ذ",
+    override val moreDesc = "خيارات إضافية"
 
-    promptLibraryTitle = "مكتبة الأوامر الجاهزة",
-    promptLibraryItems = listOf(
+    override val closeDesc = "إغلاق"
+
+    override val sendDesc = "إرسال"
+
+    override val stopDesc = "إيقاف"
+
+    override val voiceRecordDesc = "تسجيل صوتي"
+
+    override val attachDesc = "إرفاق ملف أو صورة"
+
+
+    override val menuSettingsKeys = "الإعدادات والمفاتيح"
+
+    override val menuExportChat = "تصدير المحادثة"
+
+    override val menuNewChat = "محادثة جديدة"
+
+    override val menuAboutApp = "معلومات المطور"
+
+    override val toastNoMessagesExport = "لا توجد رسائل للتصدير بعد"
+
+    override val exportTitle = "مشاركة المحادثة"
+
+
+    override val modeSmart = "ذكي"
+
+    override val modeDeepThink = "تحليل عميق"
+
+    override val modeDeepSearch = "بحث عميق"
+
+    override val deepSearchChip = "بحث ويب"
+
+    override val deepSearchSearching = "جاري البحث العميق في الويب وتوثيق المصادر..."
+
+    override val deepSearchAutoBanner = { count -> "تم البحث التلقائي في $count مصادر حية لتوثيق الإجابة" }
+
+    override val memorySavedBanner = { fact -> "تم الحفظ في الذاكرة: $fact" }
+
+    override val preparingAttachment = "جاري تجهيز وتحليل المرفق..."
+
+    override val recordingHint = "جاري التسجيل الصوتي... اضغط إرسال أو تم"
+
+    override val transcribingHint = "جاري تحويل الصوت إلى نص بدقة..."
+
+    override val cancel = "إلغاء"
+
+    override val removeAttachmentDesc = "إزالة المرفق"
+
+    override val micPermissionNeeded = "يرجى منح إذن الميكروفون للتسجيل الصوتي"
+
+
+    override val attachSheetTitle = "إضافة للمحادثة"
+
+    override val attachCamera = "الكاميرا"
+
+    override val attachGallery = "الصور"
+
+    override val attachVideo = "فيديو"
+
+    override val attachPasteTitle = "لصق صورة من الحافظة"
+
+    override val attachPasteSub = "إدراج فوري للصورة المنسوخة مباشرة"
+
+    override val attachAnyFileTitle = "ملف أو مستند أو صوت"
+
+    override val attachAnyFileSub = "يدعم المستندات والملفات المضغوطة والبرمجة والصوتيات"
+
+    override val toastNoClipboardImage = "لا توجد صورة منسوخة في الحافظة حالياً"
+
+
+    override val activeProvidersCount = { n -> "$n مزودين نشطين" }
+
+    override val searchChatsPlaceholder = "بحث في المحادثات..."
+
+    override val actionAnalyzeImage = "تحليل صورة"
+
+    override val actionPromptLibrary = "مكتبة الأوامر"
+
+    override val actionCustomize = "تخصيص الذكاء"
+
+    override val actionModels = "النماذج والمزودين"
+
+    override val actionUsageLimits = "الاستخدام والحدود"
+
+    override val actionSettings = "الإعدادات"
+
+    override val noSearchMatches = "لا توجد محادثات مطابقة"
+
+    override val noSavedChats = "لا توجد محادثات سابقة بعد"
+
+    override val showAllChats = "عرض كل المحادثات..."
+
+    override val showLessChats = "عرض أقل..."
+
+    override val deleteChatDesc = "حذف المحادثة"
+
+    override val newChatPill = "محادثة جديدة"
+
+    override val defaultInitials = "م ذ"
+
+
+    override val promptLibraryTitle = "مكتبة الأوامر الجاهزة"
+
+    override val promptLibraryItems = listOf(
         "مراجعة وتحسين الكود" to "راجع الكود التالي بدقة، واكتشف أي أخطاء أو ثغرات، وقدّم النسخة المحسنة:\n",
         "بناء مشروع ويب تفاعلي" to "صمّم لي تطبيق ويب تفاعلي متكامل بملف صفحة ويب واحدة يعمل مباشرة:\n",
         "تلخيص شامل ومرتب" to "لخّص الموضوع التالي في جدول مقارنة ونقاط واضحة ومختصرة:\n",
         "تحليل وبحث عميق" to "حلّل الموضوع التالي بعمق مع ذكر أحدث المعلومات والمصادر الموثوقة:\n"
-    ),
+    )
 
-    modelPickerTitle = "اختيار النموذج",
-    refreshModels = "تحديث",
-    thinkingLevelLabel = "عمق التفكير",
-    autoSwitchLabel = "تبديل تلقائي عند الامتلاء",
-    reasoningLow = "سريع",
-    reasoningMedium = "متوازن",
-    reasoningHigh = "عميق",
 
-    providerNames = mapOf(
+    override val modelPickerTitle = "اختيار النموذج"
+
+    override val refreshModels = "تحديث"
+
+    override val thinkingLevelLabel = "عمق التفكير"
+
+    override val autoSwitchLabel = "تبديل تلقائي عند الامتلاء"
+
+    override val reasoningLow = "سريع"
+
+    override val reasoningMedium = "متوازن"
+
+    override val reasoningHigh = "عميق"
+
+
+    override val providerNames = mapOf(
         "groq" to "جروك السريع",
         "openrouter" to "أوبن راوتر",
         "gemini" to "جوجل جيميناي",
         "nvidia" to "إنفيديا"
-    ),
-    providerSubtitles = mapOf(
+    )
+
+    override val providerSubtitles = mapOf(
         "groq" to "سرعة فائقة واستجابة فورية وتفريغ صوتي دقيق",
         "openrouter" to "تبديل تلقائي بين أقوى النماذج المجانية",
         "gemini" to "تحليل متقدم للصور والملفات وبحث جوجل المباشر",
         "nvidia" to "نماذج تفكير عميق ومعالجة متقدمة مجاناً"
-    ),
-    modelBadges = mapOf(
+    )
+
+    override val modelBadges = mapOf(
         "الأذكى" to "الأذكى",
         "صور + ذكاء" to "صور + ذكاء",
         "سريع" to "سريع",
@@ -489,8 +884,9 @@ val ArStrings = AppStrings(
         "مجاني" to "مجاني",
         "ذكي" to "ذكي",
         "Flash" to "فائق السرعة"
-    ),
-    arabicModelNames = mapOf(
+    )
+
+    override val arabicModelNames = mapOf(
         "openai/gpt-oss-120b" to "النموذج الذكي ١٢٠ مليار",
         "groq/compound" to "باحث جروك السريع للويب",
         "meta-llama/llama-4-scout-17b-16e-instruct" to "لاما ٤ سكاوت للصور",
@@ -508,243 +904,446 @@ val ArStrings = AppStrings(
         "meta/llama-3.3-70b-instruct" to "لاما ٣.٣ المستقر",
         "deepseek-ai/deepseek-r1" to "ديب سيك للتفكير العميق",
         "meta/llama-3.2-90b-vision-instruct" to "لاما ٣.٢ للرؤية والصور"
-    ),
+    )
 
-    thinkingInProgress = "جاري التحليل والتفكير...",
-    modelThinkingHeader = "خطوات التحليل والتفكير",
-    writingReply = "جاري صياغة الرد...",
-    copy = "نسخ",
-    copied = "تم النسخ",
-    listen = "استماع",
-    stopListen = "إيقاف",
-    regenerate = "إعادة",
-    runProject = "تشغيل",
-    codeGenericLabel = "كود برمجي",
-    verifiedSourcesTitle = "مصادر البحث الموثقة",
 
-    sandboxTitle = "معاينة وتشغيل المشروع",
-    sandboxMobileView = "موبايل",
-    sandboxDesktopView = "كمبيوتر",
-    sandboxRefresh = "تحديث",
-    sandboxConsole = "سجل الأخطاء والمخرجات",
-    sandboxOpenTermux = "فتح في تيرموكس",
-    sandboxTermuxMissing = "تطبيق تيرموكس غير مثبت أو يتطلب صلاحية الأوامر الخارجية",
-    sandboxShareHtml = "مشاركة الملف",
+    override val thinkingInProgress = "جاري التحليل والتفكير..."
 
-    pageMain = "الإعدادات",
-    pageAccount = "الحساب والمزامنة السحابية",
-    pageCustomize = "تخصيص",
-    pageUsage = "الاستخدام والحدود",
-    pageGeneral = "عام",
-    pageVoice = "الصوت",
-    pageProviders = "المزودين والمفاتيح",
-    pageStorage = "التخزين والبيانات",
-    pageUpdates = "التحديثات وما الجديد",
+    override val modelThinkingHeader = "خطوات التحليل والتفكير"
 
-    searchSettingsPlaceholder = "البحث في الإعدادات...",
-    noSettingsFound = { q -> "لا توجد نتائج مطابقة لـ \"$q\"" },
-    accountNotSignedIn = "غير مسجل",
-    languageTitle = "لغة التطبيق",
-    currentFontIbm = "الخط العربي الأنيق",
-    currentFontSystem = "خط النظام الافتراضي",
-    currentFontCustom = "خط مخصص",
-    navAccount = "الحساب والمزامنة السحابية",
-    navGeneral = "عام واللغة",
-    navCustomize = "تخصيص الذكاء والذاكرة",
-    navUsage = "الاستخدام والحدود",
-    navUpdates = "التحديثات والإشعارات",
-    navVoice = "الصوت والنطق",
-    navSecurityKeys = "الأمان ومفاتيح الربط",
-    navStorage = "التخزين والسجل",
-    navHistoryData = "إدارة البيانات والمحادثات",
+    override val writingReply = "جاري صياغة الرد..."
 
-    oledBlackTitle = "مظهر أسود عميق صافي",
-    appFontTitle = "خط التطبيق",
-    autoSwitchProvidersTitle = "التبديل التلقائي بين المزودين",
-    autoDeepSearchTitle = "البحث التلقائي الذكي عند الشك",
-    autoDeepSearchSub = "يبحث تلقائياً في الويب لو السؤال حديث أو المعلومة قديمة",
-    autoMemoryTitle = "استنتاج وحفظ الذاكرة تلقائياً",
-    autoMemorySub = "يتذكر تفاصيلك المهمة وتفضيلاتك عبر المحادثات",
-    hapticGlassTitle = "ملمس واهتزاز الزجاج السائل",
+    override val copy = "نسخ"
 
-    autoSpeakTitle = "قراءة الردود صوتياً تلقائياً",
-    autoSendVoiceTitle = "إرسال الرسالة الصوتية فوراً",
+    override val copied = "تم النسخ"
 
-    statusEnabledCount = { n -> "مفعّل ($n)" },
-    statusUserKeyCount = { n -> "مفتاحك ($n)" },
-    statusDisabled = "غير مفعّل",
+    override val listen = "استماع"
 
-    customizePluginsTitle = "المزودين المتاحين",
-    customizePluginsValue = { n -> "تم تفعيل $n" },
-    customizeMemoryTitle = "الذاكرة الدائمة",
-    customizeMemoryActive = "نشطة",
-    customizePersonaTitle = "شخصية المساعد",
-    customizeAgentModeTitle = "نظام التحليل والبحث",
-    customizeThemeOledValueOn = "مفعّل",
-    customizeThemeOledValueOff = "ناعم",
-    customizeVaultTitle = "خزينة المفاتيح",
-    customizeVaultCount = { n -> "$n عناصر" },
-    customizeAutoUpdateTitle = "التحديث التلقائي",
-    statusOn = "مفعّل",
-    statusOff = "متوقف",
+    override val stopListen = "إيقاف"
 
-    usageAgentHeader = "حد الاستخدام الوكيل",
-    usageLimitTitle = "حد الاستخدام اليومي",
-    usageRemainingPercent = { pct -> "$pct% متبقية" },
-    usageResetInfo = { date, today, total -> "يُعاد الضبط $date • ($today طلب اليوم / $total إجمالي)" },
-    usageFreeProvidersHeader = "توزيع المزودين المجانيين",
-    usageFreeProvidersDesc = { n -> "يعمل التطبيق بالتبديل التلقائي الذكي بين $n مزودين مجانيين عند امتلاء الحد." },
-    usageManageKeysTap = "اضغط هنا لإدارة أو إضافة مفاتيح إضافية",
+    override val regenerate = "إعادة"
 
-    storageSaveHistory = "حفظ سجل المحادثات محلياً",
-    storageClearAll = "مسح جميع المحادثات",
-    storageClearConfirmTitle = "تأكيد المسح النهائي",
-    storageClearConfirmBody = "هل أنت متأكد من حذف جميع المحادثات المحفوظة نهائياً؟",
-    storageDeleteAllBtn = "حذف الكل",
+    override val runProject = "تشغيل"
 
-    updatesAutoCheck = "فحص التحديثات تلقائياً عند الفتح",
-    updatesCheckNow = "التحقق من التحديثات الآن",
-    updatesChecking = "جاري الفحص...",
-    updatesRepoTitle = "مستودع التحديثات",
-    updatesWhatsNew = "ما الجديد في هذا الإصدار",
-    updatesUpToDateToast = { v -> "أنت على أحدث إصدار حالياً ($v)" },
-    updatesAvailableTitle = "تحديث جديد متاح",
-    updatesForcedTitle = "تحديث إلزامي متاح",
-    updatesNewVersion = { v -> "الإصدار الجديد: $v" },
-    updatesCurrentVersion = { v -> "إصدارك الحالي: $v" },
-    updatesWhatsNewHeader = "ما الجديد في هذا التحديث:",
-    updatesDownloading = { pct -> "جاري تحميل التحديث... $pct%" },
-    updatesInstallPermHint = "يرجى السماح بالتثبيت من هذا المصدر لإكمال التحديث.",
-    updatesUpdateNowBtn = "تحديث الآن",
-    updatesInstallNowBtn = "تثبيت الآن",
-    updatesAllowInstallBtn = "السماح بالتثبيت",
-    updatesLaterBtn = "لاحقاً",
-    updatesDoneTitle = { v -> "تم التحديث إلى $v" },
-    updatesReleaseTitle = { v -> "مميزات الإصدار $v" },
-    updatesAwesomeBtn = "ممتاز",
-    updatesDefaultNotes = "تحسينات عامة وأداء أسرع وتصميم محدث",
+    override val codeGenericLabel = "كود برمجي"
 
-    cloudUserDefault = "مستخدم ميدو الذكي",
-    cloudSyncing = "جاري المزامنة السحابية...",
-    cloudIdleSaved = "محادثاتك وذاكرتك محفوظة تلقائياً في السحابة",
-    cloudBackupTitle = "احفظ محادثاتك وذاكرتك سحابياً",
-    cloudBackupDesc = "عند مسح التطبيق أو تغيير الهاتف، سجّل دخولك لاستعادة جميع محادثاتك وذاكرتك وإعداداتك فوراً.",
-    cloudNotConfiguredWarn = "المزامنة السحابية غير مربوطة بملف الإعدادات في هذا البناء.",
-    cloudGoogleBtn = "تسجيل الدخول بحساب جوجل",
-    cloudEmailBtn = "الدخول أو التسجيل بالبريد",
-    cloudSyncNowBtn = "مزامنة السحابة الآن",
-    cloudSyncingNowBtn = "جاري المزامنة الآن...",
-    cloudSignOutBtn = "تسجيل الخروج",
-    cloudWelcomeToast = { name -> "أهلاً بك $name" },
-    cloudSignedOutToast = "تم تسجيل الخروج بنجاح",
+    override val verifiedSourcesTitle = "مصادر البحث الموثقة"
 
-    devTitle = "معلومات المطور والتواصل",
-    devNameLabel = "المطور",
-    devNameValue = "م. أحمد ميدو",
-    devPhoneLabel = "الهاتف",
-    devPhoneValue = "01098909914",
-    devTelegramLabel = "تليجرام",
-    devTelegramValue = "@Dev_Mido",
-    devCopyPhoneBtn = "نسخ الرقم",
-    devCallBtn = "اتصال",
-    devOpenTelegramBtn = "فتح تليجرام",
-    devFooterSummary = "المطور: أحمد ميدو • تليجرام @Dev_Mido",
-    devCopiedPhoneToast = "تم نسخ رقم الهاتف 01098909914",
-    devCopiedTelegramToast = "تم نسخ حساب تليجرام @Dev_Mido",
-    okBtn = "حسناً",
-    saveBtn = "حفظ",
-    closeBtn = "إغلاق",
 
-    apiKeyBuiltInSecretBadge = "يوجد مفتاح سري مدمج ومفعّل تلقائياً.",
-    apiKeyFieldLabel = "مفاتيحك الإضافية (مفتاح بكل سطر)",
-    apiKeyFieldHint = "اتركه فارغاً للاعتماد على المفاتيح المدمجة أو أضف مفتاحاً إضافياً...",
-    apiKeyTestBtn = "اختبار الاتصال",
-    apiKeyTesting = "جاري الفحص...",
-    memoryDialogTitle = "الذاكرة والتعليمات الدائمة",
-    memoryFieldLabel = "الذاكرة المخصصة (تُحفظ لكل المحادثات)",
-    memoryFieldHint = "مثال: اسمي أحمد، مبرمج أندرويد وبايثون، أفضل الشرح العملي...",
-    systemPromptFieldLabel = "توجيه النظام الأساسي",
-    memorySavedToast = "تم حفظ الذاكرة والتعليمات بنجاح",
-    personaDialogTitle = "شخصية المساعد",
-    personaDialogDesc = "اختر الأسلوب والشخصية المفضلة للردود.",
-    personaLabels = mapOf(
+    override val sandboxTitle = "معاينة وتشغيل المشروع"
+
+    override val sandboxMobileView = "موبايل"
+
+    override val sandboxDesktopView = "كمبيوتر"
+
+    override val sandboxRefresh = "تحديث"
+
+    override val sandboxConsole = "سجل الأخطاء والمخرجات"
+
+    override val sandboxOpenTermux = "فتح في تيرموكس"
+
+    override val sandboxTermuxMissing = "تطبيق تيرموكس غير مثبت أو يتطلب صلاحية الأوامر الخارجية"
+
+    override val sandboxShareHtml = "مشاركة الملف"
+
+
+    override val pageMain = "الإعدادات"
+
+    override val pageAccount = "الحساب والمزامنة السحابية"
+
+    override val pageCustomize = "تخصيص"
+
+    override val pageUsage = "الاستخدام والحدود"
+
+    override val pageGeneral = "عام"
+
+    override val pageVoice = "الصوت"
+
+    override val pageProviders = "المزودين والمفاتيح"
+
+    override val pageStorage = "التخزين والبيانات"
+
+    override val pageUpdates = "التحديثات وما الجديد"
+
+
+    override val searchSettingsPlaceholder = "البحث في الإعدادات..."
+
+    override val noSettingsFound = { q -> "لا توجد نتائج مطابقة لـ \"$q\"" }
+
+    override val accountNotSignedIn = "غير مسجل"
+
+    override val languageTitle = "لغة التطبيق"
+
+    override val currentFontIbm = "الخط العربي الأنيق"
+
+    override val currentFontSystem = "خط النظام الافتراضي"
+
+    override val currentFontCustom = "خط مخصص"
+
+    override val navAccount = "الحساب والمزامنة السحابية"
+
+    override val navGeneral = "عام واللغة"
+
+    override val navCustomize = "تخصيص الذكاء والذاكرة"
+
+    override val navUsage = "الاستخدام والحدود"
+
+    override val navUpdates = "التحديثات والإشعارات"
+
+    override val navVoice = "الصوت والنطق"
+
+    override val navSecurityKeys = "الأمان ومفاتيح الربط"
+
+    override val navStorage = "التخزين والسجل"
+
+    override val navHistoryData = "إدارة البيانات والمحادثات"
+
+
+    override val oledBlackTitle = "مظهر أسود عميق صافي"
+
+    override val appFontTitle = "خط التطبيق"
+
+    override val autoSwitchProvidersTitle = "التبديل التلقائي بين المزودين"
+
+    override val autoDeepSearchTitle = "البحث التلقائي الذكي عند الشك"
+
+    override val autoDeepSearchSub = "يبحث تلقائياً في الويب لو السؤال حديث أو المعلومة قديمة"
+
+    override val autoMemoryTitle = "استنتاج وحفظ الذاكرة تلقائياً"
+
+    override val autoMemorySub = "يتذكر تفاصيلك المهمة وتفضيلاتك عبر المحادثات"
+
+    override val hapticGlassTitle = "ملمس واهتزاز الزجاج السائل"
+
+
+    override val autoSpeakTitle = "قراءة الردود صوتياً تلقائياً"
+
+    override val autoSendVoiceTitle = "إرسال الرسالة الصوتية فوراً"
+
+
+    override val statusEnabledCount = { n -> "مفعّل ($n)" }
+
+    override val statusUserKeyCount = { n -> "مفتاحك ($n)" }
+
+    override val statusDisabled = "غير مفعّل"
+
+
+    override val customizePluginsTitle = "المزودين المتاحين"
+
+    override val customizePluginsValue = { n -> "تم تفعيل $n" }
+
+    override val customizeMemoryTitle = "الذاكرة الدائمة"
+
+    override val customizeMemoryActive = "نشطة"
+
+    override val customizePersonaTitle = "شخصية المساعد"
+
+    override val customizeAgentModeTitle = "نظام التحليل والبحث"
+
+    override val customizeThemeOledValueOn = "مفعّل"
+
+    override val customizeThemeOledValueOff = "ناعم"
+
+    override val customizeVaultTitle = "خزينة المفاتيح"
+
+    override val customizeVaultCount = { n -> "$n عناصر" }
+
+    override val customizeAutoUpdateTitle = "التحديث التلقائي"
+
+    override val statusOn = "مفعّل"
+
+    override val statusOff = "متوقف"
+
+
+    override val usageAgentHeader = "حد الاستخدام الوكيل"
+
+    override val usageLimitTitle = "حد الاستخدام اليومي"
+
+    override val usageRemainingPercent = { pct -> "$pct% متبقية" }
+
+    override val usageResetInfo = { date, today, total -> "يُعاد الضبط $date • ($today طلب اليوم / $total إجمالي)" }
+
+    override val usageFreeProvidersHeader = "توزيع المزودين المجانيين"
+
+    override val usageFreeProvidersDesc = { n -> "يعمل التطبيق بالتبديل التلقائي الذكي بين $n مزودين مجانيين عند امتلاء الحد." }
+
+    override val usageManageKeysTap = "اضغط هنا لإدارة أو إضافة مفاتيح إضافية"
+
+
+    override val storageSaveHistory = "حفظ سجل المحادثات محلياً"
+
+    override val storageClearAll = "مسح جميع المحادثات"
+
+    override val storageClearConfirmTitle = "تأكيد المسح النهائي"
+
+    override val storageClearConfirmBody = "هل أنت متأكد من حذف جميع المحادثات المحفوظة نهائياً؟"
+
+    override val storageDeleteAllBtn = "حذف الكل"
+
+
+    override val updatesAutoCheck = "فحص التحديثات تلقائياً عند الفتح"
+
+    override val updatesCheckNow = "التحقق من التحديثات الآن"
+
+    override val updatesChecking = "جاري الفحص..."
+
+    override val updatesRepoTitle = "مستودع التحديثات"
+
+    override val updatesWhatsNew = "ما الجديد في هذا الإصدار"
+
+    override val updatesUpToDateToast = { v -> "أنت على أحدث إصدار حالياً ($v)" }
+
+    override val updatesAvailableTitle = "تحديث جديد متاح"
+
+    override val updatesForcedTitle = "تحديث إلزامي متاح"
+
+    override val updatesNewVersion = { v -> "الإصدار الجديد: $v" }
+
+    override val updatesCurrentVersion = { v -> "إصدارك الحالي: $v" }
+
+    override val updatesWhatsNewHeader = "ما الجديد في هذا التحديث:"
+
+    override val updatesDownloading = { pct -> "جاري تحميل التحديث... $pct%" }
+
+    override val updatesInstallPermHint = "يرجى السماح بالتثبيت من هذا المصدر لإكمال التحديث."
+
+    override val updatesUpdateNowBtn = "تحديث الآن"
+
+    override val updatesInstallNowBtn = "تثبيت الآن"
+
+    override val updatesAllowInstallBtn = "السماح بالتثبيت"
+
+    override val updatesLaterBtn = "لاحقاً"
+
+    override val updatesDoneTitle = { v -> "تم التحديث إلى $v" }
+
+    override val updatesReleaseTitle = { v -> "مميزات الإصدار $v" }
+
+    override val updatesAwesomeBtn = "ممتاز"
+
+    override val updatesDefaultNotes = "تحسينات عامة وأداء أسرع وتصميم محدث"
+
+
+    override val cloudUserDefault = "مستخدم ميدو الذكي"
+
+    override val cloudSyncing = "جاري المزامنة السحابية..."
+
+    override val cloudIdleSaved = "محادثاتك وذاكرتك محفوظة تلقائياً في السحابة"
+
+    override val cloudBackupTitle = "احفظ محادثاتك وذاكرتك سحابياً"
+
+    override val cloudBackupDesc = "عند مسح التطبيق أو تغيير الهاتف، سجّل دخولك لاستعادة جميع محادثاتك وذاكرتك وإعداداتك فوراً."
+
+    override val cloudNotConfiguredWarn = "المزامنة السحابية غير مربوطة بملف الإعدادات في هذا البناء."
+
+    override val cloudGoogleBtn = "تسجيل الدخول بحساب جوجل"
+
+    override val cloudEmailBtn = "الدخول أو التسجيل بالبريد"
+
+    override val cloudSyncNowBtn = "مزامنة السحابة الآن"
+
+    override val cloudSyncingNowBtn = "جاري المزامنة الآن..."
+
+    override val cloudSignOutBtn = "تسجيل الخروج"
+
+    override val cloudWelcomeToast = { name -> "أهلاً بك $name" }
+
+    override val cloudSignedOutToast = "تم تسجيل الخروج بنجاح"
+
+
+    override val devTitle = "معلومات المطور والتواصل"
+
+    override val devNameLabel = "المطور"
+
+    override val devNameValue = "م. أحمد ميدو"
+
+    override val devPhoneLabel = "الهاتف"
+
+    override val devPhoneValue = "01098909914"
+
+    override val devTelegramLabel = "تليجرام"
+
+    override val devTelegramValue = "@Dev_Mido"
+
+    override val devCopyPhoneBtn = "نسخ الرقم"
+
+    override val devCallBtn = "اتصال"
+
+    override val devOpenTelegramBtn = "فتح تليجرام"
+
+    override val devFooterSummary = "المطور: أحمد ميدو • تليجرام @Dev_Mido"
+
+    override val devCopiedPhoneToast = "تم نسخ رقم الهاتف 01098909914"
+
+    override val devCopiedTelegramToast = "تم نسخ حساب تليجرام @Dev_Mido"
+
+    override val okBtn = "حسناً"
+
+    override val saveBtn = "حفظ"
+
+    override val closeBtn = "إغلاق"
+
+
+    override val apiKeyBuiltInSecretBadge = "يوجد مفتاح سري مدمج ومفعّل تلقائياً."
+
+    override val apiKeyFieldLabel = "مفاتيحك الإضافية (مفتاح بكل سطر)"
+
+    override val apiKeyFieldHint = "اتركه فارغاً للاعتماد على المفاتيح المدمجة أو أضف مفتاحاً إضافياً..."
+
+    override val apiKeyTestBtn = "اختبار الاتصال"
+
+    override val apiKeyTesting = "جاري الفحص..."
+
+    override val memoryDialogTitle = "الذاكرة والتعليمات الدائمة"
+
+    override val memoryFieldLabel = "الذاكرة المخصصة (تُحفظ لكل المحادثات)"
+
+    override val memoryFieldHint = "مثال: اسمي أحمد، مبرمج أندرويد وبايثون، أفضل الشرح العملي..."
+
+    override val systemPromptFieldLabel = "توجيه النظام الأساسي"
+
+    override val memorySavedToast = "تم حفظ الذاكرة والتعليمات بنجاح"
+
+    override val personaDialogTitle = "شخصية المساعد"
+
+    override val personaDialogDesc = "اختر الأسلوب والشخصية المفضلة للردود."
+
+    override val personaLabels = mapOf(
         "default" to "ذكي متكامل (شامل)",
         "professional" to "احترافي دقيق",
         "programmer" to "مهندس برمجيات ووكيل",
         "concise" to "مختصر ومباشر"
-    ),
-    agentModeDialogTitle = "نظام التحليل والبحث",
-    agentModeLabels = mapOf(
+    )
+
+    override val agentModeDialogTitle = "نظام التحليل والبحث"
+
+    override val agentModeLabels = mapOf(
         "smart" to "ذكي تلقائي (يبحث عند الحاجة)",
         "deep_analysis" to "وكيل تحليل عميق (خطوة بخطوة)",
         "deep_search" to "بحث ويب عميق دائم وموثق"
-    ),
-    agentModeDescs = mapOf(
+    )
+
+    override val agentModeDescs = mapOf(
         "smart" to "يوازن بين السرعة والتحليل، ويفعّل البحث لو المعلومة حديثة أو فيها أدنى شك.",
         "deep_analysis" to "يحلّل المشكلة مثل الوكلاء المحترفين ويراجع الحلول قبل الرد.",
         "deep_search" to "يبحث في الويب ومصادر متعددة قبل كل رد مع ذكر الروابط."
-    ),
-    fontDialogTitle = "خط التطبيق",
-    fontStyleLabels = mapOf(
+    )
+
+    override val fontDialogTitle = "خط التطبيق"
+
+    override val fontStyleLabels = mapOf(
         "ibm_plex" to "الخط العربي الأنيق (افتراضي)",
         "system" to "خط النظام الافتراضي",
         "custom" to "خط مخصص من الجهاز"
-    ),
-    fontImportBtn = "اختيار ملف خط من الجهاز",
-    fontActivatedToast = { name -> "تم تفعيل الخط: $name" },
-    fontLoadErrorToast = "تعذر قراءة ملف الخط المحدد",
-    repoDialogTitle = "مستودع التحديثات",
-    repoFieldLabel = "اسم المستخدم / المستودع",
-    repoUpdatedToast = "تم تحديث مسار التحديثات",
-    emailAuthSignInTitle = "تسجيل الدخول بالبريد",
-    emailAuthSignUpTitle = "إنشاء حساب سحابي جديد",
-    emailAuthLoginTab = "دخول",
-    emailAuthCreateTab = "حساب جديد",
-    emailAuthNameLabel = "الاسم",
-    emailAuthEmailLabel = "البريد الإلكتروني",
-    emailAuthPassLabel = "كلمة المرور (٦ أحرف فأكثر)",
-    emailAuthActionLogin = "دخول",
-    emailAuthActionCreate = "إنشاء الحساب",
-    emailAuthGenericError = "تعذر إتمام العملية",
+    )
 
-    bannerChatsCleared = "تم مسح جميع المحادثات",
-    bannerAttachImageError = "تعذر قراءة الصورة",
-    bannerAttachFileError = "تعذر معالجة الملف المرفق",
-    bannerRecordingStarted = "جاري تسجيل الصوت...",
-    bannerMicStartError = "تعذر تشغيل الميكروفون",
-    bannerRecordingShort = "التسجيل قصير جداً",
-    bannerTranscribing = "جاري تحويل الصوت إلى نص...",
-    bannerTranscribeFailed = "تعذر تحويل الصوت",
-    bannerModelsRefreshed = { n, prov -> "تم تحديث $n نموذج من $prov" },
-    bannerModelsRefreshFailed = "تعذر تحديث قائمة النماذج",
-    bannerRepoEmpty = "حدد مسار المستودع أولاً",
-    bannerGithubError = "تعذر الاتصال بسيرفر التحديثات",
-    bannerDownloadError = "تعذر تحميل ملف التحديث",
-    bannerSwitchingProvider = { prov -> "تم التبديل التلقائي إلى $prov" },
-    bannerFallbackFailed = "تعذر الحصول على رد من المزودين المتاحين حالياً",
-    bannerNoApiKeys = "لا توجد مفاتيح مفعلة حالياً، أضف مفتاحاً من الإعدادات ← المزودين والمفاتيح",
+    override val fontImportBtn = "اختيار ملف خط من الجهاز"
 
-    drawerRecentsHeader = "الأخيرة",
-    drawerViewAll = "عرض الكل",
-    drawerShowLess = "عرض أقل",
-    drawerDeleteAction = "حذف المحادثة",
-    drawerExportAction = "مشاركة المحادثة",
-    shareAction = "مشاركة",
-    helpfulAction = "رد مفيد",
-    notHelpfulAction = "غير مفيد",
-    artifactCodeType = "كود",
-    artifactDocType = "مستند",
-    artifactFileType = "ملف",
-    artifactLinesCount = { n -> "$n سطر" },
-    artifactSaveAction = "حفظ ومشاركة",
-    artifactSavedToast = "تم تجهيز الملف للحفظ والمشاركة",
-    colorModeTitle = "وضع الألوان",
-    colorModeLight = "فاتح",
-    colorModeDark = "داكن",
-    colorModeSystem = "النظام",
-    fontStyleRowTitle = "نوع الخط",
-    accentColorTitle = "لون التمييز",
-    accentColorLabels = mapOf(
+    override val fontActivatedToast = { name -> "تم تفعيل الخط: $name" }
+
+    override val fontLoadErrorToast = "تعذر قراءة ملف الخط المحدد"
+
+    override val repoDialogTitle = "مستودع التحديثات"
+
+    override val repoFieldLabel = "اسم المستخدم / المستودع"
+
+    override val repoUpdatedToast = "تم تحديث مسار التحديثات"
+
+    override val emailAuthSignInTitle = "تسجيل الدخول بالبريد"
+
+    override val emailAuthSignUpTitle = "إنشاء حساب سحابي جديد"
+
+    override val emailAuthLoginTab = "دخول"
+
+    override val emailAuthCreateTab = "حساب جديد"
+
+    override val emailAuthNameLabel = "الاسم"
+
+    override val emailAuthEmailLabel = "البريد الإلكتروني"
+
+    override val emailAuthPassLabel = "كلمة المرور (٦ أحرف فأكثر)"
+
+    override val emailAuthActionLogin = "دخول"
+
+    override val emailAuthActionCreate = "إنشاء الحساب"
+
+    override val emailAuthGenericError = "تعذر إتمام العملية"
+
+
+    override val bannerChatsCleared = "تم مسح جميع المحادثات"
+
+    override val bannerAttachImageError = "تعذر قراءة الصورة"
+
+    override val bannerAttachFileError = "تعذر معالجة الملف المرفق"
+
+    override val bannerRecordingStarted = "جاري تسجيل الصوت..."
+
+    override val bannerMicStartError = "تعذر تشغيل الميكروفون"
+
+    override val bannerRecordingShort = "التسجيل قصير جداً"
+
+    override val bannerTranscribing = "جاري تحويل الصوت إلى نص..."
+
+    override val bannerTranscribeFailed = "تعذر تحويل الصوت"
+
+    override val bannerModelsRefreshed = { n, prov -> "تم تحديث $n نموذج من $prov" }
+
+    override val bannerModelsRefreshFailed = "تعذر تحديث قائمة النماذج"
+
+    override val bannerRepoEmpty = "حدد مسار المستودع أولاً"
+
+    override val bannerGithubError = "تعذر الاتصال بسيرفر التحديثات"
+
+    override val bannerDownloadError = "تعذر تحميل ملف التحديث"
+
+    override val bannerSwitchingProvider = { prov -> "تم التبديل التلقائي إلى $prov" }
+
+    override val bannerFallbackFailed = "تعذر الحصول على رد من المزودين المتاحين حالياً"
+
+    override val bannerNoApiKeys = "لا توجد مفاتيح مفعلة حالياً، أضف مفتاحاً من الإعدادات ← المزودين والمفاتيح"
+
+
+    override val drawerRecentsHeader = "الأخيرة"
+
+    override val drawerViewAll = "عرض الكل"
+
+    override val drawerShowLess = "عرض أقل"
+
+    override val drawerDeleteAction = "حذف المحادثة"
+
+    override val drawerExportAction = "مشاركة المحادثة"
+
+    override val shareAction = "مشاركة"
+
+    override val helpfulAction = "رد مفيد"
+
+    override val notHelpfulAction = "غير مفيد"
+
+    override val artifactCodeType = "كود"
+
+    override val artifactDocType = "مستند"
+
+    override val artifactFileType = "ملف"
+
+    override val artifactLinesCount = { n -> "$n سطر" }
+
+    override val artifactSaveAction = "حفظ ومشاركة"
+
+    override val artifactSavedToast = "تم تجهيز الملف للحفظ والمشاركة"
+
+    override val colorModeTitle = "وضع الألوان"
+
+    override val colorModeLight = "فاتح"
+
+    override val colorModeDark = "داكن"
+
+    override val colorModeSystem = "النظام"
+
+    override val fontStyleRowTitle = "نوع الخط"
+
+    override val accentColorTitle = "لون التمييز"
+
+    override val accentColorLabels = mapOf(
         "blue" to "أزرق",
         "cyan" to "سماوي",
         "green" to "أخضر",
@@ -755,156 +1354,269 @@ val ArStrings = AppStrings(
         "orchid" to "أرجواني ناعم",
         "purple" to "أرجواني",
         "white" to "أبيض"
-    ),
-    hapticFeedbackLabel = "الاهتزاز اللمسي",
-    hapticFeedbackSub = "اهتزاز خفيف أثناء الكتابة والضغطات",
-    completionSectionTitle = "الإشعارات والأصوات",
-    completionNotifyTitle = "إشعار انتهاء الرد",
-    completionNotifySub = "إرسال إشعار بملخص سريع جداً فور انتهاء الذكاء",
-    completionSoundTitle = "صوت الإشعار",
-    completionSoundLabels = mapOf(
+    )
+
+    override val hapticFeedbackLabel = "الاهتزاز اللمسي"
+
+    override val hapticFeedbackSub = "اهتزاز خفيف أثناء الكتابة والضغطات"
+
+    override val completionSectionTitle = "الإشعارات والأصوات"
+
+    override val completionNotifyTitle = "إشعار انتهاء الرد"
+
+    override val completionNotifySub = "إرسال إشعار بملخص سريع جداً فور انتهاء الذكاء"
+
+    override val completionSoundTitle = "صوت الإشعار"
+
+    override val completionSoundLabels = mapOf(
         "alternating" to "تبديل (3 و 4 مرة ومرة)",
         "marimba" to "ماريمبا دافية (3)",
         "velvet" to "وتر ذكي ناعم (4)",
         "custom" to "صوت مخصص من الجهاز",
         "off" to "صامت"
-    ),
-    completionPickSoundBtn = "اختيار نغمة من الجهاز",
-    completionTestSoundBtn = "تجربة الصوت",
-    completionCustomSoundPicked = { name -> "تم تفعيل النغمة: $name" },
-    completionNotifyReadyTitle = "انتهى ميدو الذكي ✨",
-    profilePageTitle = "الملف الشخصي",
-    profileEditPhotoBtn = "تعديل الصورة",
-    profileChoosePhotoAction = "اختيار صورة جديدة",
-    profileRemovePhotoAction = "حذف الصورة",
-    profileFullNameLabel = "الاسم الكامل",
-    profileNicknameLabel = "الاسم المفضل",
-    profileNicknamePlaceholder = "اختر اسمك المفضل",
-    profileNicknameHelper = "سيتحدث معك ميدو الذكي باسمك المفضل.",
-    profileInstructionsTitle = "التعليمات",
-    profileInstructionsPlaceholder = "كيف تفضل أن يرد عليك ميدو الذكي؟",
-    profileInstructionsHelper = "ستُطبق تفضيلاتك على جميع المحادثات.",
-    profileDeleteAccountBtn = "حذف الحساب",
-    profileDeleteAccountConfirmTitle = "تأكيد حذف الحساب؟",
-    profileDeleteAccountConfirmBody = "سيتم مسح بيانات حسابك السحابي وإعداداتك المحلية نهائياً ولا يمكن التراجع.",
-    profileSavedToast = "تم حفظ الملف الشخصي",
-    profileDeletedToast = "تم حذف الحساب ومسح البيانات",
-    profilePhotoUpdatedToast = "تم تحديث الصورة الشخصية",
-    profilePhotoRemovedToast = "تم حذف الصورة الشخصية",
-    imageViewerEditBtn = "تعديل ومنشن",
-    imageEditorPinTab = "منشن على الصورة",
-    imageEditorCropTab = "قص وتعديل",
-    imageEditorRotateBtn = "تدوير 90°",
-    imageEditorResetCropBtn = "استعادة الأصل",
-    imageEditorPinHint = "اضغط على أي مكان في الصورة لإضافة تعليق",
-    imageEditorCommentLabel = { n -> "تعليق النقطة #$n" },
-    imageEditorCommentPlaceholder = "اكتب سؤالك أو تعليقك على المكان ده...",
-    imageEditorDeletePinDesc = "حذف النقطة",
-    imageEditorApplyBtn = "حفظ وإرفاق",
-    imageEditorPinBadgeCount = { n -> "$n منشن" },
-    imageEditorRatioFree = "حر",
-    queueSendDesc = "تعليق للإرسال بعد الرد",
-    queueWindowTitle = { n -> "رسائل معلّقة ($n)" },
-    queueOpenPillLabel = { n -> "$n معلّقة · فتح" },
-    queueHideWindowDesc = "إغلاق النافذة",
-    queueClearAll = "مسح الكل"
-)
+    )
 
-val EnStrings = AppStrings(
-    appDisplayName = "Mido AI",
-    welcomeTitle = "Welcome",
-    welcomeSuggestions = listOf(
+    override val completionPickSoundBtn = "اختيار نغمة من الجهاز"
+
+    override val completionTestSoundBtn = "تجربة الصوت"
+
+    override val completionCustomSoundPicked = { name -> "تم تفعيل النغمة: $name" }
+
+    override val completionNotifyReadyTitle = "انتهى ميدو الذكي ✨"
+
+    override val profilePageTitle = "الملف الشخصي"
+
+    override val profileEditPhotoBtn = "تعديل الصورة"
+
+    override val profileChoosePhotoAction = "اختيار صورة جديدة"
+
+    override val profileRemovePhotoAction = "حذف الصورة"
+
+    override val profileFullNameLabel = "الاسم الكامل"
+
+    override val profileNicknameLabel = "الاسم المفضل"
+
+    override val profileNicknamePlaceholder = "اختر اسمك المفضل"
+
+    override val profileNicknameHelper = "سيتحدث معك ميدو الذكي باسمك المفضل."
+
+    override val profileInstructionsTitle = "التعليمات"
+
+    override val profileInstructionsPlaceholder = "كيف تفضل أن يرد عليك ميدو الذكي؟"
+
+    override val profileInstructionsHelper = "ستُطبق تفضيلاتك على جميع المحادثات."
+
+    override val profileDeleteAccountBtn = "حذف الحساب"
+
+    override val profileDeleteAccountConfirmTitle = "تأكيد حذف الحساب؟"
+
+    override val profileDeleteAccountConfirmBody = "سيتم مسح بيانات حسابك السحابي وإعداداتك المحلية نهائياً ولا يمكن التراجع."
+
+    override val profileSavedToast = "تم حفظ الملف الشخصي"
+
+    override val profileDeletedToast = "تم حذف الحساب ومسح البيانات"
+
+    override val profilePhotoUpdatedToast = "تم تحديث الصورة الشخصية"
+
+    override val profilePhotoRemovedToast = "تم حذف الصورة الشخصية"
+
+    override val imageViewerEditBtn = "تعديل ومنشن"
+
+    override val imageEditorPinTab = "منشن على الصورة"
+
+    override val imageEditorCropTab = "قص وتعديل"
+
+    override val imageEditorRotateBtn = "تدوير 90°"
+
+    override val imageEditorResetCropBtn = "استعادة الأصل"
+
+    override val imageEditorPinHint = "اضغط على أي مكان في الصورة لإضافة تعليق"
+
+    override val imageEditorCommentLabel = { n -> "تعليق النقطة #$n" }
+
+    override val imageEditorCommentPlaceholder = "اكتب سؤالك أو تعليقك على المكان ده..."
+
+    override val imageEditorDeletePinDesc = "حذف النقطة"
+
+    override val imageEditorApplyBtn = "حفظ وإرفاق"
+
+    override val imageEditorPinBadgeCount = { n -> "$n منشن" }
+
+    override val imageEditorRatioFree = "حر"
+
+    override val queueSendDesc = "تعليق للإرسال بعد الرد"
+
+    override val queueWindowTitle = { n -> "رسائل معلّقة ($n)" }
+
+    override val queueOpenPillLabel = { n -> "$n معلّقة · فتح" }
+
+    override val queueHideWindowDesc = "إغلاق النافذة"
+
+    override val queueClearAll = "مسح الكل"
+}
+
+val EnStrings: AppStrings = object : AppStrings {
+
+    override val appDisplayName = "Mido AI"
+
+    override val welcomeTitle = "Welcome"
+
+    override val welcomeSuggestions = listOf(
         "Explain a complex topic simply",
         "Build an interactive web app",
         "Summarize text into clean key points",
         "Search latest updates & news today"
-    ),
-    askPlaceholder = "Ask anything or paste an image...",
-    menuDesc = "Menu",
-    newChatDesc = "New chat",
-    moreDesc = "More options",
-    closeDesc = "Close",
-    sendDesc = "Send",
-    stopDesc = "Stop",
-    voiceRecordDesc = "Voice input",
-    attachDesc = "Attach file or photo",
+    )
 
-    menuSettingsKeys = "Settings & API keys",
-    menuExportChat = "Export chat",
-    menuNewChat = "New chat",
-    menuAboutApp = "About Developer",
-    toastNoMessagesExport = "No messages to export yet",
-    exportTitle = "Export Chat",
+    override val askPlaceholder = "Ask anything or paste an image..."
 
-    modeSmart = "Smart",
-    modeDeepThink = "Deep Analyze",
-    modeDeepSearch = "Deep Search",
-    deepSearchChip = "Search",
-    deepSearchSearching = "Running deep web search & verifying sources...",
-    deepSearchAutoBanner = { count -> "Searched $count live sources to verify answer" },
-    memorySavedBanner = { fact -> "Saved to memory: $fact" },
-    preparingAttachment = "Processing & analyzing attachment...",
-    recordingHint = "Recording... tap check or send",
-    transcribingHint = "Transcribing audio with Whisper...",
-    cancel = "Cancel",
-    removeAttachmentDesc = "Remove attachment",
-    micPermissionNeeded = "Microphone permission is required for voice recording",
+    override val menuDesc = "Menu"
 
-    attachSheetTitle = "Add to Chat",
-    attachCamera = "Camera",
-    attachGallery = "Photos",
-    attachVideo = "Video",
-    attachPasteTitle = "Paste Image from Clipboard",
-    attachPasteSub = "Instant import of copied screenshots or photos",
-    attachAnyFileTitle = "Documents, Code, Audio or ZIP",
-    attachAnyFileSub = "Supports PDF, Word, Excel, PowerPoint, audio & source code",
-    toastNoClipboardImage = "No copied image found in clipboard",
+    override val newChatDesc = "New chat"
 
-    activeProvidersCount = { n -> "$n active providers" },
-    searchChatsPlaceholder = "Search chats...",
-    actionAnalyzeImage = "Analyze Image",
-    actionPromptLibrary = "Prompt Library",
-    actionCustomize = "Customize AI",
-    actionModels = "Models & Providers",
-    actionUsageLimits = "Usage & Limits",
-    actionSettings = "Settings",
-    noSearchMatches = "No matching conversations",
-    noSavedChats = "No chat history yet",
-    showAllChats = "See all chats...",
-    showLessChats = "Show less...",
-    deleteChatDesc = "Delete chat",
-    newChatPill = "New Chat",
-    defaultInitials = "MA",
+    override val moreDesc = "More options"
 
-    promptLibraryTitle = "Quick Prompt Library",
-    promptLibraryItems = listOf(
+    override val closeDesc = "Close"
+
+    override val sendDesc = "Send"
+
+    override val stopDesc = "Stop"
+
+    override val voiceRecordDesc = "Voice input"
+
+    override val attachDesc = "Attach file or photo"
+
+
+    override val menuSettingsKeys = "Settings & API keys"
+
+    override val menuExportChat = "Export chat"
+
+    override val menuNewChat = "New chat"
+
+    override val menuAboutApp = "About Developer"
+
+    override val toastNoMessagesExport = "No messages to export yet"
+
+    override val exportTitle = "Export Chat"
+
+
+    override val modeSmart = "Smart"
+
+    override val modeDeepThink = "Deep Analyze"
+
+    override val modeDeepSearch = "Deep Search"
+
+    override val deepSearchChip = "Search"
+
+    override val deepSearchSearching = "Running deep web search & verifying sources..."
+
+    override val deepSearchAutoBanner = { count -> "Searched $count live sources to verify answer" }
+
+    override val memorySavedBanner = { fact -> "Saved to memory: $fact" }
+
+    override val preparingAttachment = "Processing & analyzing attachment..."
+
+    override val recordingHint = "Recording... tap check or send"
+
+    override val transcribingHint = "Transcribing audio with Whisper..."
+
+    override val cancel = "Cancel"
+
+    override val removeAttachmentDesc = "Remove attachment"
+
+    override val micPermissionNeeded = "Microphone permission is required for voice recording"
+
+
+    override val attachSheetTitle = "Add to Chat"
+
+    override val attachCamera = "Camera"
+
+    override val attachGallery = "Photos"
+
+    override val attachVideo = "Video"
+
+    override val attachPasteTitle = "Paste Image from Clipboard"
+
+    override val attachPasteSub = "Instant import of copied screenshots or photos"
+
+    override val attachAnyFileTitle = "Documents, Code, Audio or ZIP"
+
+    override val attachAnyFileSub = "Supports PDF, Word, Excel, PowerPoint, audio & source code"
+
+    override val toastNoClipboardImage = "No copied image found in clipboard"
+
+
+    override val activeProvidersCount = { n -> "$n active providers" }
+
+    override val searchChatsPlaceholder = "Search chats..."
+
+    override val actionAnalyzeImage = "Analyze Image"
+
+    override val actionPromptLibrary = "Prompt Library"
+
+    override val actionCustomize = "Customize AI"
+
+    override val actionModels = "Models & Providers"
+
+    override val actionUsageLimits = "Usage & Limits"
+
+    override val actionSettings = "Settings"
+
+    override val noSearchMatches = "No matching conversations"
+
+    override val noSavedChats = "No chat history yet"
+
+    override val showAllChats = "See all chats..."
+
+    override val showLessChats = "Show less..."
+
+    override val deleteChatDesc = "Delete chat"
+
+    override val newChatPill = "New Chat"
+
+    override val defaultInitials = "MA"
+
+
+    override val promptLibraryTitle = "Quick Prompt Library"
+
+    override val promptLibraryItems = listOf(
         "Review & Fix Code" to "Review this code carefully, spot bugs or edge cases, and provide an improved version:\n",
         "Build Live Web App" to "Create a complete, self-contained single-file HTML/CSS/JS interactive web app:\n",
         "Structured Summary" to "Summarize the following clearly using comparison tables and crisp bullet points:\n",
         "Deep Analysis & Search" to "Analyze this topic thoroughly with up-to-date facts and reliable sources:\n"
-    ),
+    )
 
-    modelPickerTitle = "Select Model",
-    refreshModels = "Refresh",
-    thinkingLevelLabel = "Reasoning",
-    autoSwitchLabel = "Auto-Fallback on limits",
-    reasoningLow = "Fast",
-    reasoningMedium = "Balanced",
-    reasoningHigh = "Deep",
 
-    providerNames = mapOf(
+    override val modelPickerTitle = "Select Model"
+
+    override val refreshModels = "Refresh"
+
+    override val thinkingLevelLabel = "Reasoning"
+
+    override val autoSwitchLabel = "Auto-Fallback on limits"
+
+    override val reasoningLow = "Fast"
+
+    override val reasoningMedium = "Balanced"
+
+    override val reasoningHigh = "Deep"
+
+
+    override val providerNames = mapOf(
         "groq" to "Groq",
         "openrouter" to "OpenRouter",
         "gemini" to "Google Gemini",
         "nvidia" to "NVIDIA NIM"
-    ),
-    providerSubtitles = mapOf(
+    )
+
+    override val providerSubtitles = mapOf(
         "groq" to "Ultra-fast inference + Whisper voice transcription",
         "openrouter" to "Automatic routing across free top models",
         "gemini" to "Multimodal vision, PDF & live Google Search grounding",
         "nvidia" to "DeepSeek, Llama & Qwen reasoning models for free"
-    ),
-    modelBadges = mapOf(
+    )
+
+    override val modelBadges = mapOf(
         "الأذكى" to "Smartest",
         "صور + ذكاء" to "Vision",
         "سريع" to "Fast",
@@ -922,244 +1634,448 @@ val EnStrings = AppStrings(
         "مجاني" to "Free",
         "ذكي" to "Smart",
         "Flash" to "Flash"
-    ),
-    arabicModelNames = emptyMap(),
+    )
 
-    thinkingInProgress = "Analyzing & thinking...",
-    modelThinkingHeader = "Reasoning & Analysis",
-    writingReply = "Drafting response...",
-    copy = "Copy",
-    copied = "Copied",
-    listen = "Read aloud",
-    stopListen = "Stop",
-    regenerate = "Retry",
-    runProject = "Run",
-    codeGenericLabel = "code",
-    verifiedSourcesTitle = "Verified Sources",
+    override val arabicModelNames = emptyMap()
 
-    sandboxTitle = "Project Live Runner",
-    sandboxMobileView = "Mobile",
-    sandboxDesktopView = "Desktop",
-    sandboxRefresh = "Reload",
-    sandboxConsole = "Console Output",
-    sandboxOpenTermux = "Open in Termux",
-    sandboxTermuxMissing = "Termux is not installed or external command permission is disabled",
-    sandboxShareHtml = "Share HTML",
 
-    pageMain = "Settings",
-    pageAccount = "Account & Cloud Sync",
-    pageCustomize = "Customize",
-    pageUsage = "Usage & Limits",
-    pageGeneral = "General",
-    pageVoice = "Voice & Speech",
-    pageProviders = "Providers & Keys",
-    pageStorage = "Storage & Data",
-    pageUpdates = "Updates & Changelog",
+    override val thinkingInProgress = "Analyzing & thinking..."
 
-    searchSettingsPlaceholder = "Search settings...",
-    noSettingsFound = { q -> "No matches for \"$q\"" },
-    accountNotSignedIn = "Not signed in",
-    languageTitle = "App Language",
-    currentFontIbm = "IBM Plex Sans",
-    currentFontSystem = "System Default",
-    currentFontCustom = "Custom Font",
-    navAccount = "Account & Cloud Sync",
-    navGeneral = "General & Language",
-    navCustomize = "Customize AI & Memory",
-    navUsage = "Usage & Limits",
-    navUpdates = "Notifications & Updates",
-    navVoice = "Voice & Audio",
-    navSecurityKeys = "Security & API Keys",
-    navStorage = "Storage & History",
-    navHistoryData = "Manage Data & Chats",
+    override val modelThinkingHeader = "Reasoning & Analysis"
 
-    oledBlackTitle = "Pure OLED Black Theme",
-    appFontTitle = "App Font",
-    autoSwitchProvidersTitle = "Auto-Fallback Across Providers",
-    autoDeepSearchTitle = "Auto Deep Search on Uncertainty",
-    autoDeepSearchSub = "Automatically searches live web if query is recent or uncertain",
-    autoMemoryTitle = "Smart Auto-Memory",
-    autoMemorySub = "Remembers key facts & preferences across chats",
-    hapticGlassTitle = "Liquid Glass Tactile Haptics",
+    override val writingReply = "Drafting response..."
 
-    autoSpeakTitle = "Auto-Read Replies Aloud",
-    autoSendVoiceTitle = "Auto-Send After Voice Recording",
+    override val copy = "Copy"
 
-    statusEnabledCount = { n -> "Active ($n)" },
-    statusUserKeyCount = { n -> "Added ($n)" },
-    statusDisabled = "Disabled",
+    override val copied = "Copied"
 
-    customizePluginsTitle = "Active Providers",
-    customizePluginsValue = { n -> "$n enabled" },
-    customizeMemoryTitle = "Long-Term Memory",
-    customizeMemoryActive = "Active",
-    customizePersonaTitle = "AI Persona",
-    customizeAgentModeTitle = "Analysis & Search Mode",
-    customizeThemeOledValueOn = "Pure",
-    customizeThemeOledValueOff = "Soft",
-    customizeVaultTitle = "API Keys Vault",
-    customizeVaultCount = { n -> "$n keys" },
-    customizeAutoUpdateTitle = "Auto Updates",
-    statusOn = "On",
-    statusOff = "Off",
+    override val listen = "Read aloud"
 
-    usageAgentHeader = "Agent Usage Limit",
-    usageLimitTitle = "Daily Quota",
-    usageRemainingPercent = { pct -> "$pct% remaining" },
-    usageResetInfo = { date, today, total -> "Resets $date • ($today today / $total total)" },
-    usageFreeProvidersHeader = "Free Provider Pool",
-    usageFreeProvidersDesc = { n -> "Automatically switches across $n free active AI providers if any hits a rate limit." },
-    usageManageKeysTap = "Tap to manage or add backup API keys",
+    override val stopListen = "Stop"
 
-    storageSaveHistory = "Save Chat History Locally",
-    storageClearAll = "Clear All Conversations",
-    storageClearConfirmTitle = "Clear All History",
-    storageClearConfirmBody = "Are you sure you want to permanently delete all saved conversations?",
-    storageDeleteAllBtn = "Delete All",
+    override val regenerate = "Retry"
 
-    updatesAutoCheck = "Check for Updates on Launch",
-    updatesCheckNow = "Check for Updates Now",
-    updatesChecking = "Checking...",
-    updatesRepoTitle = "Update Repository",
-    updatesWhatsNew = "What's New in This Version",
-    updatesUpToDateToast = { v -> "You are on the latest version ($v)" },
-    updatesAvailableTitle = "Update Available",
-    updatesForcedTitle = "Required Update Available",
-    updatesNewVersion = { v -> "New version: $v" },
-    updatesCurrentVersion = { v -> "Current version: $v" },
-    updatesWhatsNewHeader = "What's new in this update:",
-    updatesDownloading = { pct -> "Downloading update... $pct%" },
-    updatesInstallPermHint = "Please allow installing from this source to apply the update.",
-    updatesUpdateNowBtn = "Update Now",
-    updatesInstallNowBtn = "Install Now",
-    updatesAllowInstallBtn = "Allow Install",
-    updatesLaterBtn = "Later",
-    updatesDoneTitle = { v -> "Updated to $v" },
-    updatesReleaseTitle = { v -> "Release $v" },
-    updatesAwesomeBtn = "Awesome",
-    updatesDefaultNotes = "General improvements, UI polish, and bug fixes",
+    override val runProject = "Run"
 
-    cloudUserDefault = "Mido AI User",
-    cloudSyncing = "Syncing with Cloud...",
-    cloudIdleSaved = "Chats and memory automatically backed up to Cloud",
-    cloudBackupTitle = "Keep Chats & Memory Safe Forever",
-    cloudBackupDesc = "Sign in to automatically restore all conversations, memory, and settings even if you reinstall.",
-    cloudNotConfiguredWarn = "Cloud config is not bundled in this build.",
-    cloudGoogleBtn = "Continue with Google",
-    cloudEmailBtn = "Sign In or Create with Email",
-    cloudSyncNowBtn = "Sync Cloud Now",
-    cloudSyncingNowBtn = "Syncing Now...",
-    cloudSignOutBtn = "Sign Out",
-    cloudWelcomeToast = { name -> "Welcome, $name" },
-    cloudSignedOutToast = "Signed out successfully",
+    override val codeGenericLabel = "code"
 
-    devTitle = "About Developer",
-    devNameLabel = "Developer",
-    devNameValue = "Eng/AhmedMido",
-    devPhoneLabel = "Phone",
-    devPhoneValue = "01098909914",
-    devTelegramLabel = "Telegram",
-    devTelegramValue = "@Dev_Mido",
-    devCopyPhoneBtn = "Copy Phone",
-    devCallBtn = "Call",
-    devOpenTelegramBtn = "Open Telegram",
-    devFooterSummary = "Developer: Eng/AhmedMido • Telegram @Dev_Mido",
-    devCopiedPhoneToast = "Copied 01098909914",
-    devCopiedTelegramToast = "Copied @Dev_Mido",
-    okBtn = "OK",
-    saveBtn = "Save",
-    closeBtn = "Close",
+    override val verifiedSourcesTitle = "Verified Sources"
 
-    apiKeyBuiltInSecretBadge = "Built-in GitHub Secret key is active.",
-    apiKeyFieldLabel = "Backup API Keys (one per line)",
-    apiKeyFieldHint = "Leave empty to use built-in keys or paste your own...",
-    apiKeyTestBtn = "Test Connection",
-    apiKeyTesting = "Testing...",
-    memoryDialogTitle = "Memory & System Instructions",
-    memoryFieldLabel = "Custom Memory (persisted across chats)",
-    memoryFieldHint = "e.g. My name is Ahmed, I build Android/Python apps...",
-    systemPromptFieldLabel = "System Instructions",
-    memorySavedToast = "Memory & instructions saved",
-    personaDialogTitle = "AI Persona",
-    personaDialogDesc = "Choose the response tone and style.",
-    personaLabels = mapOf(
+
+    override val sandboxTitle = "Project Live Runner"
+
+    override val sandboxMobileView = "Mobile"
+
+    override val sandboxDesktopView = "Desktop"
+
+    override val sandboxRefresh = "Reload"
+
+    override val sandboxConsole = "Console Output"
+
+    override val sandboxOpenTermux = "Open in Termux"
+
+    override val sandboxTermuxMissing = "Termux is not installed or external command permission is disabled"
+
+    override val sandboxShareHtml = "Share HTML"
+
+
+    override val pageMain = "Settings"
+
+    override val pageAccount = "Account & Cloud Sync"
+
+    override val pageCustomize = "Customize"
+
+    override val pageUsage = "Usage & Limits"
+
+    override val pageGeneral = "General"
+
+    override val pageVoice = "Voice & Speech"
+
+    override val pageProviders = "Providers & Keys"
+
+    override val pageStorage = "Storage & Data"
+
+    override val pageUpdates = "Updates & Changelog"
+
+
+    override val searchSettingsPlaceholder = "Search settings..."
+
+    override val noSettingsFound = { q -> "No matches for \"$q\"" }
+
+    override val accountNotSignedIn = "Not signed in"
+
+    override val languageTitle = "App Language"
+
+    override val currentFontIbm = "IBM Plex Sans"
+
+    override val currentFontSystem = "System Default"
+
+    override val currentFontCustom = "Custom Font"
+
+    override val navAccount = "Account & Cloud Sync"
+
+    override val navGeneral = "General & Language"
+
+    override val navCustomize = "Customize AI & Memory"
+
+    override val navUsage = "Usage & Limits"
+
+    override val navUpdates = "Notifications & Updates"
+
+    override val navVoice = "Voice & Audio"
+
+    override val navSecurityKeys = "Security & API Keys"
+
+    override val navStorage = "Storage & History"
+
+    override val navHistoryData = "Manage Data & Chats"
+
+
+    override val oledBlackTitle = "Pure OLED Black Theme"
+
+    override val appFontTitle = "App Font"
+
+    override val autoSwitchProvidersTitle = "Auto-Fallback Across Providers"
+
+    override val autoDeepSearchTitle = "Auto Deep Search on Uncertainty"
+
+    override val autoDeepSearchSub = "Automatically searches live web if query is recent or uncertain"
+
+    override val autoMemoryTitle = "Smart Auto-Memory"
+
+    override val autoMemorySub = "Remembers key facts & preferences across chats"
+
+    override val hapticGlassTitle = "Liquid Glass Tactile Haptics"
+
+
+    override val autoSpeakTitle = "Auto-Read Replies Aloud"
+
+    override val autoSendVoiceTitle = "Auto-Send After Voice Recording"
+
+
+    override val statusEnabledCount = { n -> "Active ($n)" }
+
+    override val statusUserKeyCount = { n -> "Added ($n)" }
+
+    override val statusDisabled = "Disabled"
+
+
+    override val customizePluginsTitle = "Active Providers"
+
+    override val customizePluginsValue = { n -> "$n enabled" }
+
+    override val customizeMemoryTitle = "Long-Term Memory"
+
+    override val customizeMemoryActive = "Active"
+
+    override val customizePersonaTitle = "AI Persona"
+
+    override val customizeAgentModeTitle = "Analysis & Search Mode"
+
+    override val customizeThemeOledValueOn = "Pure"
+
+    override val customizeThemeOledValueOff = "Soft"
+
+    override val customizeVaultTitle = "API Keys Vault"
+
+    override val customizeVaultCount = { n -> "$n keys" }
+
+    override val customizeAutoUpdateTitle = "Auto Updates"
+
+    override val statusOn = "On"
+
+    override val statusOff = "Off"
+
+
+    override val usageAgentHeader = "Agent Usage Limit"
+
+    override val usageLimitTitle = "Daily Quota"
+
+    override val usageRemainingPercent = { pct -> "$pct% remaining" }
+
+    override val usageResetInfo = { date, today, total -> "Resets $date • ($today today / $total total)" }
+
+    override val usageFreeProvidersHeader = "Free Provider Pool"
+
+    override val usageFreeProvidersDesc = { n -> "Automatically switches across $n free active AI providers if any hits a rate limit." }
+
+    override val usageManageKeysTap = "Tap to manage or add backup API keys"
+
+
+    override val storageSaveHistory = "Save Chat History Locally"
+
+    override val storageClearAll = "Clear All Conversations"
+
+    override val storageClearConfirmTitle = "Clear All History"
+
+    override val storageClearConfirmBody = "Are you sure you want to permanently delete all saved conversations?"
+
+    override val storageDeleteAllBtn = "Delete All"
+
+
+    override val updatesAutoCheck = "Check for Updates on Launch"
+
+    override val updatesCheckNow = "Check for Updates Now"
+
+    override val updatesChecking = "Checking..."
+
+    override val updatesRepoTitle = "Update Repository"
+
+    override val updatesWhatsNew = "What's New in This Version"
+
+    override val updatesUpToDateToast = { v -> "You are on the latest version ($v)" }
+
+    override val updatesAvailableTitle = "Update Available"
+
+    override val updatesForcedTitle = "Required Update Available"
+
+    override val updatesNewVersion = { v -> "New version: $v" }
+
+    override val updatesCurrentVersion = { v -> "Current version: $v" }
+
+    override val updatesWhatsNewHeader = "What's new in this update:"
+
+    override val updatesDownloading = { pct -> "Downloading update... $pct%" }
+
+    override val updatesInstallPermHint = "Please allow installing from this source to apply the update."
+
+    override val updatesUpdateNowBtn = "Update Now"
+
+    override val updatesInstallNowBtn = "Install Now"
+
+    override val updatesAllowInstallBtn = "Allow Install"
+
+    override val updatesLaterBtn = "Later"
+
+    override val updatesDoneTitle = { v -> "Updated to $v" }
+
+    override val updatesReleaseTitle = { v -> "Release $v" }
+
+    override val updatesAwesomeBtn = "Awesome"
+
+    override val updatesDefaultNotes = "General improvements, UI polish, and bug fixes"
+
+
+    override val cloudUserDefault = "Mido AI User"
+
+    override val cloudSyncing = "Syncing with Cloud..."
+
+    override val cloudIdleSaved = "Chats and memory automatically backed up to Cloud"
+
+    override val cloudBackupTitle = "Keep Chats & Memory Safe Forever"
+
+    override val cloudBackupDesc = "Sign in to automatically restore all conversations, memory, and settings even if you reinstall."
+
+    override val cloudNotConfiguredWarn = "Cloud config is not bundled in this build."
+
+    override val cloudGoogleBtn = "Continue with Google"
+
+    override val cloudEmailBtn = "Sign In or Create with Email"
+
+    override val cloudSyncNowBtn = "Sync Cloud Now"
+
+    override val cloudSyncingNowBtn = "Syncing Now..."
+
+    override val cloudSignOutBtn = "Sign Out"
+
+    override val cloudWelcomeToast = { name -> "Welcome, $name" }
+
+    override val cloudSignedOutToast = "Signed out successfully"
+
+
+    override val devTitle = "About Developer"
+
+    override val devNameLabel = "Developer"
+
+    override val devNameValue = "Eng/AhmedMido"
+
+    override val devPhoneLabel = "Phone"
+
+    override val devPhoneValue = "01098909914"
+
+    override val devTelegramLabel = "Telegram"
+
+    override val devTelegramValue = "@Dev_Mido"
+
+    override val devCopyPhoneBtn = "Copy Phone"
+
+    override val devCallBtn = "Call"
+
+    override val devOpenTelegramBtn = "Open Telegram"
+
+    override val devFooterSummary = "Developer: Eng/AhmedMido • Telegram @Dev_Mido"
+
+    override val devCopiedPhoneToast = "Copied 01098909914"
+
+    override val devCopiedTelegramToast = "Copied @Dev_Mido"
+
+    override val okBtn = "OK"
+
+    override val saveBtn = "Save"
+
+    override val closeBtn = "Close"
+
+
+    override val apiKeyBuiltInSecretBadge = "Built-in GitHub Secret key is active."
+
+    override val apiKeyFieldLabel = "Backup API Keys (one per line)"
+
+    override val apiKeyFieldHint = "Leave empty to use built-in keys or paste your own..."
+
+    override val apiKeyTestBtn = "Test Connection"
+
+    override val apiKeyTesting = "Testing..."
+
+    override val memoryDialogTitle = "Memory & System Instructions"
+
+    override val memoryFieldLabel = "Custom Memory (persisted across chats)"
+
+    override val memoryFieldHint = "e.g. My name is Ahmed, I build Android/Python apps..."
+
+    override val systemPromptFieldLabel = "System Instructions"
+
+    override val memorySavedToast = "Memory & instructions saved"
+
+    override val personaDialogTitle = "AI Persona"
+
+    override val personaDialogDesc = "Choose the response tone and style."
+
+    override val personaLabels = mapOf(
         "default" to "Smart All-Rounder",
         "professional" to "Executive & Precise",
         "programmer" to "Senior Engineer & Agent",
         "concise" to "Fast & Concise"
-    ),
-    agentModeDialogTitle = "Analysis & Search Engine",
-    agentModeLabels = mapOf(
+    )
+
+    override val agentModeDialogTitle = "Analysis & Search Engine"
+
+    override val agentModeLabels = mapOf(
         "smart" to "Auto Smart (Search on Doubt)",
         "deep_analysis" to "Deep Agent Analysis (Step-by-Step)",
         "deep_search" to "Always Deep Web Search + Citations"
-    ),
-    agentModeDescs = mapOf(
+    )
+
+    override val agentModeDescs = mapOf(
         "smart" to "Balances speed with automatic live search whenever recency or uncertainty exists.",
         "deep_analysis" to "Plans, audits edge cases, and synthesizes structured solutions like top coding agents.",
         "deep_search" to "Searches multiple live web sources before every answer with verified citations."
-    ),
-    fontDialogTitle = "App Font",
-    fontStyleLabels = mapOf(
+    )
+
+    override val fontDialogTitle = "App Font"
+
+    override val fontStyleLabels = mapOf(
         "ibm_plex" to "IBM Plex Sans (Default)",
         "system" to "System Default",
         "custom" to "Custom Device Font"
-    ),
-    fontImportBtn = "Import .ttf / .otf Font File",
-    fontActivatedToast = { name -> "Activated font: $name" },
-    fontLoadErrorToast = "Unable to load selected font file",
-    repoDialogTitle = "GitHub Update Repository",
-    repoFieldLabel = "owner/repo",
-    repoUpdatedToast = "Update repository saved",
-    emailAuthSignInTitle = "Email Sign In",
-    emailAuthSignUpTitle = "Create Cloud Account",
-    emailAuthLoginTab = "Sign In",
-    emailAuthCreateTab = "Sign Up",
-    emailAuthNameLabel = "Name",
-    emailAuthEmailLabel = "Email",
-    emailAuthPassLabel = "Password (6+ chars)",
-    emailAuthActionLogin = "Sign In",
-    emailAuthActionCreate = "Create Account",
-    emailAuthGenericError = "Unable to complete request",
+    )
 
-    bannerChatsCleared = "All conversations cleared",
-    bannerAttachImageError = "Failed to load image",
-    bannerAttachFileError = "Failed to process attached file",
-    bannerRecordingStarted = "Recording audio...",
-    bannerMicStartError = "Failed to start microphone",
-    bannerRecordingShort = "Recording is too short",
-    bannerTranscribing = "Transcribing audio...",
-    bannerTranscribeFailed = "Audio transcription failed",
-    bannerModelsRefreshed = { n, prov -> "Updated $n models for $prov" },
-    bannerModelsRefreshFailed = "Failed to refresh models",
-    bannerRepoEmpty = "Set repository path first",
-    bannerGithubError = "Failed to connect to GitHub",
-    bannerDownloadError = "Failed to download update APK",
-    bannerSwitchingProvider = { prov -> "Auto-switched to $prov" },
-    bannerFallbackFailed = "Unable to get a response from available providers right now",
-    bannerNoApiKeys = "No active API keys configured. Add a free key in Settings → Providers & Keys.",
+    override val fontImportBtn = "Import .ttf / .otf Font File"
 
-    drawerRecentsHeader = "Recents",
-    drawerViewAll = "View all",
-    drawerShowLess = "Show less",
-    drawerDeleteAction = "Delete chat",
-    drawerExportAction = "Share chat",
-    shareAction = "Share",
-    helpfulAction = "Helpful",
-    notHelpfulAction = "Not helpful",
-    artifactCodeType = "Code",
-    artifactDocType = "Document",
-    artifactFileType = "File",
-    artifactLinesCount = { n -> "$n lines" },
-    artifactSaveAction = "Save & Share",
-    artifactSavedToast = "File ready to share or save",
-    colorModeTitle = "Color mode",
-    colorModeLight = "Light",
-    colorModeDark = "Dark",
-    colorModeSystem = "System",
-    fontStyleRowTitle = "Font style",
-    accentColorTitle = "Accent color",
-    accentColorLabels = mapOf(
+    override val fontActivatedToast = { name -> "Activated font: $name" }
+
+    override val fontLoadErrorToast = "Unable to load selected font file"
+
+    override val repoDialogTitle = "GitHub Update Repository"
+
+    override val repoFieldLabel = "owner/repo"
+
+    override val repoUpdatedToast = "Update repository saved"
+
+    override val emailAuthSignInTitle = "Email Sign In"
+
+    override val emailAuthSignUpTitle = "Create Cloud Account"
+
+    override val emailAuthLoginTab = "Sign In"
+
+    override val emailAuthCreateTab = "Sign Up"
+
+    override val emailAuthNameLabel = "Name"
+
+    override val emailAuthEmailLabel = "Email"
+
+    override val emailAuthPassLabel = "Password (6+ chars)"
+
+    override val emailAuthActionLogin = "Sign In"
+
+    override val emailAuthActionCreate = "Create Account"
+
+    override val emailAuthGenericError = "Unable to complete request"
+
+
+    override val bannerChatsCleared = "All conversations cleared"
+
+    override val bannerAttachImageError = "Failed to load image"
+
+    override val bannerAttachFileError = "Failed to process attached file"
+
+    override val bannerRecordingStarted = "Recording audio..."
+
+    override val bannerMicStartError = "Failed to start microphone"
+
+    override val bannerRecordingShort = "Recording is too short"
+
+    override val bannerTranscribing = "Transcribing audio..."
+
+    override val bannerTranscribeFailed = "Audio transcription failed"
+
+    override val bannerModelsRefreshed = { n, prov -> "Updated $n models for $prov" }
+
+    override val bannerModelsRefreshFailed = "Failed to refresh models"
+
+    override val bannerRepoEmpty = "Set repository path first"
+
+    override val bannerGithubError = "Failed to connect to GitHub"
+
+    override val bannerDownloadError = "Failed to download update APK"
+
+    override val bannerSwitchingProvider = { prov -> "Auto-switched to $prov" }
+
+    override val bannerFallbackFailed = "Unable to get a response from available providers right now"
+
+    override val bannerNoApiKeys = "No active API keys configured. Add a free key in Settings → Providers & Keys."
+
+
+    override val drawerRecentsHeader = "Recents"
+
+    override val drawerViewAll = "View all"
+
+    override val drawerShowLess = "Show less"
+
+    override val drawerDeleteAction = "Delete chat"
+
+    override val drawerExportAction = "Share chat"
+
+    override val shareAction = "Share"
+
+    override val helpfulAction = "Helpful"
+
+    override val notHelpfulAction = "Not helpful"
+
+    override val artifactCodeType = "Code"
+
+    override val artifactDocType = "Document"
+
+    override val artifactFileType = "File"
+
+    override val artifactLinesCount = { n -> "$n lines" }
+
+    override val artifactSaveAction = "Save & Share"
+
+    override val artifactSavedToast = "File ready to share or save"
+
+    override val colorModeTitle = "Color mode"
+
+    override val colorModeLight = "Light"
+
+    override val colorModeDark = "Dark"
+
+    override val colorModeSystem = "System"
+
+    override val fontStyleRowTitle = "Font style"
+
+    override val accentColorTitle = "Accent color"
+
+    override val accentColorLabels = mapOf(
         "blue" to "Blue",
         "cyan" to "Cyan",
         "green" to "Green",
@@ -1170,60 +2086,106 @@ val EnStrings = AppStrings(
         "orchid" to "Orchid",
         "purple" to "Purple",
         "white" to "White"
-    ),
-    hapticFeedbackLabel = "Haptic feedback",
-    hapticFeedbackSub = "Subtle tactile feel on taps and streaming",
-    completionSectionTitle = "Notifications & Sounds",
-    completionNotifyTitle = "Completion notification",
-    completionNotifySub = "Send an ultra-short summary notification when done",
-    completionSoundTitle = "Completion sound",
-    completionSoundLabels = mapOf(
+    )
+
+    override val hapticFeedbackLabel = "Haptic feedback"
+
+    override val hapticFeedbackSub = "Subtle tactile feel on taps and streaming"
+
+    override val completionSectionTitle = "Notifications & Sounds"
+
+    override val completionNotifyTitle = "Completion notification"
+
+    override val completionNotifySub = "Send an ultra-short summary notification when done"
+
+    override val completionSoundTitle = "Completion sound"
+
+    override val completionSoundLabels = mapOf(
         "alternating" to "Alternating (#3 & #4)",
         "marimba" to "Warm Marimba (#3)",
         "velvet" to "Velvet Chime (#4)",
         "custom" to "Custom Audio File",
         "off" to "Silent"
-    ),
-    completionPickSoundBtn = "Choose audio from device",
-    completionTestSoundBtn = "Test Sound",
-    completionCustomSoundPicked = { name -> "Selected tone: $name" },
-    completionNotifyReadyTitle = "Mido AI Finished ✨",
-    profilePageTitle = "Profile",
-    profileEditPhotoBtn = "Edit photo",
-    profileChoosePhotoAction = "Choose new photo",
-    profileRemovePhotoAction = "Remove photo",
-    profileFullNameLabel = "Full name",
-    profileNicknameLabel = "Nickname",
-    profileNicknamePlaceholder = "Choose your preferred name",
-    profileNicknameHelper = "Mido AI calls you by your nickname.",
-    profileInstructionsTitle = "Instructions",
-    profileInstructionsPlaceholder = "How you'd like Mido AI to respond",
-    profileInstructionsHelper = "Your preferences will apply to all conversations.",
-    profileDeleteAccountBtn = "Delete account",
-    profileDeleteAccountConfirmTitle = "Delete account?",
-    profileDeleteAccountConfirmBody = "This removes your cloud backup and resets local profile preferences permanently.",
-    profileSavedToast = "Profile saved",
-    profileDeletedToast = "Account and local data deleted",
-    profilePhotoUpdatedToast = "Profile photo updated",
-    profilePhotoRemovedToast = "Profile photo removed",
-    imageViewerEditBtn = "Edit & Mention",
-    imageEditorPinTab = "Pin Mentions",
-    imageEditorCropTab = "Crop & Rotate",
-    imageEditorRotateBtn = "Rotate 90°",
-    imageEditorResetCropBtn = "Reset Crop",
-    imageEditorPinHint = "Tap anywhere on the image to place a numbered comment",
-    imageEditorCommentLabel = { n -> "Pin #$n comment" },
-    imageEditorCommentPlaceholder = "Ask or note something about this spot...",
-    imageEditorDeletePinDesc = "Remove pin",
-    imageEditorApplyBtn = "Save & Attach",
-    imageEditorPinBadgeCount = { n -> "$n pins" },
-    imageEditorRatioFree = "Free",
-    queueSendDesc = "Queue message",
-    queueWindowTitle = { n -> "Queued ($n)" },
-    queueOpenPillLabel = { n -> "$n queued · Open" },
-    queueHideWindowDesc = "Close queue window",
-    queueClearAll = "Clear all"
-)
+    )
+
+    override val completionPickSoundBtn = "Choose audio from device"
+
+    override val completionTestSoundBtn = "Test Sound"
+
+    override val completionCustomSoundPicked = { name -> "Selected tone: $name" }
+
+    override val completionNotifyReadyTitle = "Mido AI Finished ✨"
+
+    override val profilePageTitle = "Profile"
+
+    override val profileEditPhotoBtn = "Edit photo"
+
+    override val profileChoosePhotoAction = "Choose new photo"
+
+    override val profileRemovePhotoAction = "Remove photo"
+
+    override val profileFullNameLabel = "Full name"
+
+    override val profileNicknameLabel = "Nickname"
+
+    override val profileNicknamePlaceholder = "Choose your preferred name"
+
+    override val profileNicknameHelper = "Mido AI calls you by your nickname."
+
+    override val profileInstructionsTitle = "Instructions"
+
+    override val profileInstructionsPlaceholder = "How you'd like Mido AI to respond"
+
+    override val profileInstructionsHelper = "Your preferences will apply to all conversations."
+
+    override val profileDeleteAccountBtn = "Delete account"
+
+    override val profileDeleteAccountConfirmTitle = "Delete account?"
+
+    override val profileDeleteAccountConfirmBody = "This removes your cloud backup and resets local profile preferences permanently."
+
+    override val profileSavedToast = "Profile saved"
+
+    override val profileDeletedToast = "Account and local data deleted"
+
+    override val profilePhotoUpdatedToast = "Profile photo updated"
+
+    override val profilePhotoRemovedToast = "Profile photo removed"
+
+    override val imageViewerEditBtn = "Edit & Mention"
+
+    override val imageEditorPinTab = "Pin Mentions"
+
+    override val imageEditorCropTab = "Crop & Rotate"
+
+    override val imageEditorRotateBtn = "Rotate 90°"
+
+    override val imageEditorResetCropBtn = "Reset Crop"
+
+    override val imageEditorPinHint = "Tap anywhere on the image to place a numbered comment"
+
+    override val imageEditorCommentLabel = { n -> "Pin #$n comment" }
+
+    override val imageEditorCommentPlaceholder = "Ask or note something about this spot..."
+
+    override val imageEditorDeletePinDesc = "Remove pin"
+
+    override val imageEditorApplyBtn = "Save & Attach"
+
+    override val imageEditorPinBadgeCount = { n -> "$n pins" }
+
+    override val imageEditorRatioFree = "Free"
+
+    override val queueSendDesc = "Queue message"
+
+    override val queueWindowTitle = { n -> "Queued ($n)" }
+
+    override val queueOpenPillLabel = { n -> "$n queued · Open" }
+
+    override val queueHideWindowDesc = "Close queue window"
+
+    override val queueClearAll = "Clear all"
+}
 
 fun stringsFor(language: AppLanguage): AppStrings =
     if (language == AppLanguage.ARABIC) ArStrings else EnStrings
