@@ -1,0 +1,664 @@
+package com.mido.ai.data.remote
+
+import com.mido.ai.data.local.AppSettings
+import com.mido.ai.data.local.MessageEntity
+import com.mido.ai.data.local.SettingsManager
+import com.mido.ai.util.AttachmentHelper
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+sealed class StreamEvent {
+    data class ProviderSelected(val provider: AiProvider, val modelId: String, val fallbackNotice: String? = null) : StreamEvent()
+    data class ThinkingDelta(val text: String) : StreamEvent()
+    data class ContentDelta(val text: String) : StreamEvent()
+    data class Finished(val provider: AiProvider, val modelId: String) : StreamEvent()
+    data class Failed(val errorMessage: String) : StreamEvent()
+}
+
+private data class CandidateAttempt(
+    val provider: AiProvider,
+    val apiKey: String,
+    val modelId: String,
+    val isFallback: Boolean
+)
+
+class AiClient(private val settingsManager: SettingsManager) {
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    @Volatile
+    private var activeCall: Call? = null
+
+    fun cancelActiveRequest() {
+        activeCall?.cancel()
+        activeCall = null
+    }
+
+    fun streamChatWithFallback(
+        history: List<MessageEntity>,
+        settings: AppSettings
+    ): Flow<StreamEvent> = flow {
+        val hasImage = history.any { !it.imagePath.isNullOrBlank() }
+        val candidates = buildCandidateChain(settings, hasImage)
+
+        if (candidates.isEmpty()) {
+            emit(
+                StreamEvent.Failed(
+                    "لا توجد مفاتيح API مفعلة حاليا. افتح الإعدادات ← المزودين والمفاتيح وأضف مفتاح Groq أو OpenRouter أو Gemini أو NVIDIA المجاني."
+                )
+            )
+            return@flow
+        }
+
+        val errors = mutableListOf<String>()
+
+        for ((index, attempt) in candidates.withIndex()) {
+            if (!currentCoroutineContext().isActive) return@flow
+
+            val fallbackNotice = if (attempt.isFallback && index > 0) {
+                "تم التبديل تلقائيا إلى ${attempt.provider.displayName}"
+            } else null
+
+            emit(StreamEvent.ProviderSelected(attempt.provider, attempt.modelId, fallbackNotice))
+
+            var emittedAnyChunk = false
+            try {
+                val result = executeStreamingRequest(
+                    attempt = attempt,
+                    history = history,
+                    settings = settings,
+                    includeReasoningEffort = DefaultModelCatalog.guessSupportsReasoning(attempt.modelId),
+                    onThinking = { delta ->
+                        emittedAnyChunk = true
+                        emit(StreamEvent.ThinkingDelta(delta))
+                    },
+                    onContent = { delta ->
+                        emittedAnyChunk = true
+                        emit(StreamEvent.ContentDelta(delta))
+                    }
+                )
+
+                if (result.retryWithoutReasoning) {
+                    val retryResult = executeStreamingRequest(
+                        attempt = attempt,
+                        history = history,
+                        settings = settings,
+                        includeReasoningEffort = false,
+                        onThinking = { delta ->
+                            emittedAnyChunk = true
+                            emit(StreamEvent.ThinkingDelta(delta))
+                        },
+                        onContent = { delta ->
+                            emittedAnyChunk = true
+                            emit(StreamEvent.ContentDelta(delta))
+                        }
+                    )
+                    if (retryResult.success) {
+                        emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
+                        return@flow
+                    } else {
+                        errors.add("${attempt.provider.displayName}: ${retryResult.errorDetail}")
+                        if (emittedAnyChunk) {
+                            emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
+                            return@flow
+                        }
+                        continue
+                    }
+                }
+
+                if (result.success) {
+                    emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
+                    return@flow
+                } else {
+                    errors.add("${attempt.provider.displayName}: ${result.errorDetail}")
+                    if (emittedAnyChunk) {
+                        emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
+                        return@flow
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                if (!currentCoroutineContext().isActive) throw CancellationException("Cancelled")
+                errors.add("${attempt.provider.displayName}: ${e.localizedMessage ?: "خطأ في الاتصال"}")
+                if (emittedAnyChunk) {
+                    emit(StreamEvent.Finished(attempt.provider, attempt.modelId))
+                    return@flow
+                }
+            }
+        }
+
+        val detail = errors.distinct().take(3).joinToString("\n• ")
+        emit(
+            StreamEvent.Failed(
+                "تعذر الحصول على رد من المزودين المتاحين:\n• $detail"
+            )
+        )
+    }.flowOn(Dispatchers.IO)
+
+    private data class AttemptOutcome(
+        val success: Boolean,
+        val retryWithoutReasoning: Boolean = false,
+        val errorDetail: String = ""
+    )
+
+    private suspend fun executeStreamingRequest(
+        attempt: CandidateAttempt,
+        history: List<MessageEntity>,
+        settings: AppSettings,
+        includeReasoningEffort: Boolean,
+        onThinking: suspend (String) -> Unit,
+        onContent: suspend (String) -> Unit
+    ): AttemptOutcome {
+        val payload = buildChatPayload(
+            modelId = attempt.modelId,
+            history = history,
+            settings = settings,
+            includeReasoningEffort = includeReasoningEffort
+        )
+
+        val requestBuilder = Request.Builder()
+            .url("${attempt.provider.baseUrl}/chat/completions")
+            .header("Authorization", "Bearer ${attempt.apiKey}")
+            .header("Content-Type", "application/json")
+            .header("Accept", "text/event-stream")
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+
+        if (attempt.provider == AiProvider.OPENROUTER) {
+            requestBuilder
+                .header("HTTP-Referer", "https://github.com/Mido-Ai")
+                .header("X-Title", "Mido-Ai")
+        }
+
+        val call = client.newCall(requestBuilder.build())
+        activeCall = call
+
+        return call.execute().use { response ->
+            val body = response.body
+            if (!response.isSuccessful) {
+                val errBody = body?.string().orEmpty()
+                val errMsg = extractApiError(response.code, errBody)
+                val isReasoningParamError = response.code == 400 &&
+                    includeReasoningEffort &&
+                    (errBody.contains("reasoning_effort", ignoreCase = true) ||
+                        errBody.contains("reasoning", ignoreCase = true))
+                return@use AttemptOutcome(
+                    success = false,
+                    retryWithoutReasoning = isReasoningParamError,
+                    errorDetail = errMsg
+                )
+            }
+
+            if (body == null) {
+                return@use AttemptOutcome(success = false, errorDetail = "استجابة فارغة من السيرفر")
+            }
+
+            val contentType = response.header("Content-Type").orEmpty().lowercase()
+            if (contentType.contains("application/json") && !contentType.contains("event-stream")) {
+                val rawJson = body.string()
+                val parsed = parseNonStreamingResponse(rawJson)
+                if (parsed.first.isNotEmpty()) onThinking(parsed.first)
+                if (parsed.second.isNotEmpty()) onContent(parsed.second)
+                return@use if (parsed.first.isNotEmpty() || parsed.second.isNotEmpty()) {
+                    AttemptOutcome(success = true)
+                } else {
+                    AttemptOutcome(success = false, errorDetail = "لم يرجع الموديل أي نص")
+                }
+            }
+
+            val source = body.source()
+            var receivedContent = false
+            var insideThinkTag = false
+
+            while (currentCoroutineContext().isActive && !source.exhausted()) {
+                val line = source.readUtf8Line() ?: break
+                val trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith(":")) continue
+
+                if (trimmed.startsWith("data:")) {
+                    val dataStr = trimmed.removePrefix("data:").trim()
+                    if (dataStr == "[DONE]") break
+
+                    try {
+                        val json = JSONObject(dataStr)
+                        val errorObj = json.optJSONObject("error")
+                        if (errorObj != null) {
+                            val msg = errorObj.optString("message", "خطأ أثناء البث")
+                            return@use AttemptOutcome(success = false, errorDetail = msg)
+                        }
+                        val choices = json.optJSONArray("choices") ?: continue
+                        if (choices.length() == 0) continue
+                        val delta = choices.getJSONObject(0).optJSONObject("delta") ?: continue
+
+                        val reasoningPart = when {
+                            !delta.isNull("reasoning_content") -> delta.optString("reasoning_content", "")
+                            !delta.isNull("reasoning") -> delta.optString("reasoning", "")
+                            else -> ""
+                        }
+                        if (reasoningPart.isNotEmpty()) {
+                            receivedContent = true
+                            onThinking(reasoningPart)
+                        }
+
+                        val contentPart = if (!delta.isNull("content")) delta.optString("content", "") else ""
+                        if (contentPart.isNotEmpty()) {
+                            receivedContent = true
+                            // Support models that inline <think>...</think> tags inside content
+                            val split = splitInlineThinkChunk(contentPart, insideThinkTag)
+                            insideThinkTag = split.third
+                            if (split.first.isNotEmpty()) onThinking(split.first)
+                            if (split.second.isNotEmpty()) onContent(split.second)
+                        }
+                    } catch (_: Exception) {
+                        // Skip malformed SSE partial frame
+                    }
+                } else if (trimmed.startsWith("{")) {
+                    // Some endpoints return single JSON object even when Accept is event-stream
+                    val parsed = parseNonStreamingResponse(trimmed)
+                    if (parsed.first.isNotEmpty()) {
+                        receivedContent = true
+                        onThinking(parsed.first)
+                    }
+                    if (parsed.second.isNotEmpty()) {
+                        receivedContent = true
+                        onContent(parsed.second)
+                    }
+                    break
+                }
+            }
+
+            activeCall = null
+            if (receivedContent) {
+                AttemptOutcome(success = true)
+            } else {
+                AttemptOutcome(success = false, errorDetail = "انتهى البث بدون محتوى")
+            }
+        }
+    }
+
+    private fun splitInlineThinkChunk(
+        chunk: String,
+        currentlyInsideThink: Boolean
+    ): Triple<String, String, Boolean> {
+        var inside = currentlyInsideThink
+        var remaining = chunk
+        val thinkOut = StringBuilder()
+        val contentOut = StringBuilder()
+
+        while (remaining.isNotEmpty()) {
+            if (!inside) {
+                val startIdx = remaining.indexOf("<think>")
+                if (startIdx == -1) {
+                    contentOut.append(remaining)
+                    break
+                } else {
+                    if (startIdx > 0) contentOut.append(remaining.substring(0, startIdx))
+                    remaining = remaining.substring(startIdx + 7)
+                    inside = true
+                }
+            } else {
+                val endIdx = remaining.indexOf("</think>")
+                if (endIdx == -1) {
+                    thinkOut.append(remaining)
+                    break
+                } else {
+                    if (endIdx > 0) thinkOut.append(remaining.substring(0, endIdx))
+                    remaining = remaining.substring(endIdx + 8)
+                    inside = false
+                }
+            }
+        }
+        return Triple(thinkOut.toString(), contentOut.toString(), inside)
+    }
+
+    private fun parseNonStreamingResponse(rawJson: String): Pair<String, String> {
+        return try {
+            val obj = JSONObject(rawJson)
+            val choices = obj.optJSONArray("choices") ?: return "" to ""
+            if (choices.length() == 0) return "" to ""
+            val msg = choices.getJSONObject(0).optJSONObject("message") ?: return "" to ""
+            val thinking = msg.optString("reasoning_content", msg.optString("reasoning", ""))
+            val content = msg.optString("content", "")
+            thinking to content
+        } catch (_: Exception) {
+            "" to ""
+        }
+    }
+
+    private fun buildChatPayload(
+        modelId: String,
+        history: List<MessageEntity>,
+        settings: AppSettings,
+        includeReasoningEffort: Boolean
+    ): JSONObject {
+        val messagesArray = JSONArray()
+
+        val sysBuilder = StringBuilder(settings.systemPrompt.trim())
+        if (settings.persona.promptInstruction.isNotBlank()) {
+            sysBuilder.append("\n\n[أسلوب الشخصية المختارة (${settings.persona.labelAr})]:\n")
+            sysBuilder.append(settings.persona.promptInstruction)
+        }
+        if (settings.customMemory.isNotBlank()) {
+            sysBuilder.append("\n\n[معلومات وذاكرة المستخدم الدائمة]:\n")
+            sysBuilder.append(settings.customMemory.trim())
+        }
+        messagesArray.put(JSONObject().apply {
+            put("role", "system")
+            put("content", sysBuilder.toString())
+        })
+
+        // Keep up to last 24 messages to respect free-tier context/TPM caps
+        val trimmedHistory = history.filter { !it.isError && (it.content.isNotBlank() || !it.imagePath.isNullOrBlank() || !it.attachmentText.isNullOrBlank()) }
+            .takeLast(24)
+
+        val imageIndices = trimmedHistory.mapIndexedNotNull { idx, msg ->
+            if (!msg.imagePath.isNullOrBlank()) idx else null
+        }.takeLast(2).toSet()
+
+        trimmedHistory.forEachIndexed { idx, msg ->
+            val role = if (msg.role == "assistant") "assistant" else "user"
+            val textBody = buildString {
+                if (msg.content.isNotBlank()) append(msg.content)
+                if (!msg.attachmentText.isNullOrBlank()) {
+                    if (isNotEmpty()) append("\n\n")
+                    append("[محتوى الملف المرفق: ${msg.attachmentName ?: "file"}]\n")
+                    append(msg.attachmentText)
+                }
+            }
+
+            val imagePath = msg.imagePath
+            val shouldAttachImage = role == "user" && !imagePath.isNullOrBlank() && idx in imageIndices
+            if (shouldAttachImage && imagePath != null) {
+                val dataUrl = AttachmentHelper.encodeImageFileToDataUrl(imagePath)
+                if (dataUrl != null) {
+                    val parts = JSONArray().apply {
+                        put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", textBody.ifBlank { "حلل هذه الصورة واشرحها بالتفصيل." })
+                        })
+                        put(JSONObject().apply {
+                            put("type", "image_url")
+                            put("image_url", JSONObject().put("url", dataUrl))
+                        })
+                    }
+                    messagesArray.put(JSONObject().apply {
+                        put("role", role)
+                        put("content", parts)
+                    })
+                    return@forEachIndexed
+                }
+            }
+
+            messagesArray.put(JSONObject().apply {
+                put("role", role)
+                put("content", textBody.ifBlank { "..." })
+            })
+        }
+
+        return JSONObject().apply {
+            put("model", modelId)
+            put("messages", messagesArray)
+            put("stream", true)
+            put("temperature", 0.7)
+            if (includeReasoningEffort) {
+                put("reasoning_effort", settings.reasoningEffort.apiValue)
+            }
+        }
+    }
+
+    private fun buildCandidateChain(settings: AppSettings, hasImage: Boolean): List<CandidateAttempt> {
+        val result = mutableListOf<CandidateAttempt>()
+        val primaryProvider = settings.selectedProvider
+
+        fun addProviderCandidates(provider: AiProvider, preferredModel: String, isFallback: Boolean) {
+            val keys = settingsManager.getEffectiveKeys(provider)
+            if (keys.isEmpty()) return
+
+            val modelToUse = if (hasImage && !DefaultModelCatalog.guessSupportsVision(provider, preferredModel)) {
+                provider.visionModel
+            } else {
+                preferredModel
+            }
+
+            keys.forEachIndexed { idx, key ->
+                result.add(
+                    CandidateAttempt(
+                        provider = provider,
+                        apiKey = key,
+                        modelId = modelToUse,
+                        isFallback = isFallback || idx > 0
+                    )
+                )
+            }
+        }
+
+        addProviderCandidates(primaryProvider, settings.selectedModelId, isFallback = false)
+
+        if (settings.autoFallback) {
+            val fallbackOrder = listOf(
+                AiProvider.GROQ,
+                AiProvider.OPENROUTER,
+                AiProvider.GEMINI,
+                AiProvider.NVIDIA
+            ).filter { it != primaryProvider }
+
+            for (provider in fallbackOrder) {
+                val model = if (hasImage) provider.visionModel else provider.defaultModel
+                addProviderCandidates(provider, model, isFallback = true)
+            }
+        }
+
+        return result
+    }
+
+    suspend fun transcribeAudioWithGroq(audioFile: File): Result<String> = withContext(Dispatchers.IO) {
+        val groqKeys = settingsManager.getEffectiveKeys(AiProvider.GROQ)
+        if (groqKeys.isEmpty()) {
+            return@withContext Result.failure(IllegalStateException("لا يوجد مفتاح Groq مفعل لتحويل الصوت"))
+        }
+
+        var lastError = "فشل تحويل الصوت"
+        for (key in groqKeys) {
+            try {
+                val body = MultipartBody.Builder()
+                    .setType(MultipartBody.FORM)
+                    .addFormDataPart(
+                        "file",
+                        audioFile.name,
+                        audioFile.asRequestBody("audio/mp4".toMediaType())
+                    )
+                    .addFormDataPart("model", "whisper-large-v3-turbo")
+                    .addFormDataPart("response_format", "json")
+                    .build()
+
+                val req = Request.Builder()
+                    .url("https://api.groq.com/openai/v1/audio/transcriptions")
+                    .header("Authorization", "Bearer $key")
+                    .post(body)
+                    .build()
+
+                client.newCall(req).execute().use { resp ->
+                    val raw = resp.body?.string().orEmpty()
+                    if (resp.isSuccessful) {
+                        val text = JSONObject(raw).optString("text", "").trim()
+                        if (text.isNotEmpty()) {
+                            return@withContext Result.success(text)
+                        }
+                        lastError = "لم يتم التقاط كلام واضح"
+                    } else {
+                        lastError = extractApiError(resp.code, raw)
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = e.localizedMessage ?: "خطأ في الاتصال بـ Groq Whisper"
+            }
+        }
+        Result.failure(IOException(lastError))
+    }
+
+    suspend fun fetchLiveModels(provider: AiProvider): Result<List<AiModelInfo>> = withContext(Dispatchers.IO) {
+        val keys = settingsManager.getEffectiveKeys(provider)
+        val key = keys.firstOrNull()
+            ?: return@withContext Result.failure(IllegalStateException("أضف مفتاح ${provider.displayName} أولا"))
+
+        try {
+            val reqBuilder = Request.Builder()
+                .url("${provider.baseUrl}/models")
+                .header("Authorization", "Bearer $key")
+                .get()
+
+            if (provider == AiProvider.OPENROUTER) {
+                reqBuilder
+                    .header("HTTP-Referer", "https://github.com/Mido-Ai")
+                    .header("X-Title", "Mido-Ai")
+            }
+
+            client.newCall(reqBuilder.build()).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    return@withContext Result.failure(IOException(extractApiError(resp.code, raw)))
+                }
+
+                val data = JSONObject(raw).optJSONArray("data")
+                    ?: return@withContext Result.failure(IOException("تنسيق قائمة الموديلات غير معروف"))
+
+                val parsed = mutableListOf<AiModelInfo>()
+                for (i in 0 until data.length()) {
+                    val item = data.getJSONObject(i)
+                    val id = item.optString("id", "").trim()
+                    if (id.isEmpty()) continue
+
+                    val lower = id.lowercase()
+                    when (provider) {
+                        AiProvider.OPENROUTER -> {
+                            val pricing = item.optJSONObject("pricing")
+                            val isZeroPrice = pricing != null &&
+                                pricing.optString("prompt") == "0" &&
+                                pricing.optString("completion") == "0"
+                            if (id == "openrouter/free" || lower.endsWith(":free") || isZeroPrice) {
+                                val label = item.optString("name", id)
+                                    .replace(" (free)", "")
+                                    .take(36)
+                                parsed.add(
+                                    AiModelInfo(
+                                        id = id,
+                                        label = label,
+                                        provider = provider,
+                                        supportsVision = DefaultModelCatalog.guessSupportsVision(provider, id),
+                                        supportsReasoningEffort = DefaultModelCatalog.guessSupportsReasoning(id),
+                                        badge = "مجاني"
+                                    )
+                                )
+                            }
+                        }
+
+                        AiProvider.GROQ -> {
+                            if (lower.contains("whisper") || lower.contains("guard") || lower.contains("orpheus") || lower.contains("tts")) {
+                                continue
+                            }
+                            parsed.add(
+                                AiModelInfo(
+                                    id = id,
+                                    label = id.substringAfterLast("/"),
+                                    provider = provider,
+                                    supportsVision = DefaultModelCatalog.guessSupportsVision(provider, id),
+                                    supportsReasoningEffort = DefaultModelCatalog.guessSupportsReasoning(id),
+                                    badge = if (lower.contains("gpt-oss")) "ذكي" else ""
+                                )
+                            )
+                        }
+
+                        AiProvider.GEMINI -> {
+                            val cleanId = id.removePrefix("models/")
+                            if (!cleanId.lowercase().contains("gemini") && !cleanId.lowercase().contains("gemma")) continue
+                            if (cleanId.lowercase().contains("embedding") || cleanId.lowercase().contains("imagen") || cleanId.lowercase().contains("veo")) continue
+                            parsed.add(
+                                AiModelInfo(
+                                    id = cleanId,
+                                    label = cleanId,
+                                    provider = provider,
+                                    supportsVision = true,
+                                    supportsReasoningEffort = false,
+                                    badge = if (cleanId.lowercase().contains("flash")) "Flash" else ""
+                                )
+                            )
+                        }
+
+                        AiProvider.NVIDIA -> {
+                            if (lower.contains("embed") || lower.contains("rerank") || lower.contains("guard")) continue
+                            parsed.add(
+                                AiModelInfo(
+                                    id = id,
+                                    label = id.substringAfterLast("/"),
+                                    provider = provider,
+                                    supportsVision = DefaultModelCatalog.guessSupportsVision(provider, id),
+                                    supportsReasoningEffort = false,
+                                    badge = ""
+                                )
+                            )
+                        }
+                    }
+                }
+
+                val finalModels = parsed.distinctBy { it.id }.take(40)
+                if (finalModels.isEmpty()) {
+                    Result.failure(IOException("لم يتم العثور على موديلات متاحة"))
+                } else {
+                    settingsManager.saveLiveModels(provider, finalModels)
+                    Result.success(finalModels)
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun testProviderConnection(provider: AiProvider): Result<String> {
+        val result = fetchLiveModels(provider)
+        return result.map { models -> "متصل بنجاح (${models.size} موديل متاح)" }
+    }
+
+    private fun extractApiError(code: Int, rawBody: String): String {
+        val parsedMsg = try {
+            val json = JSONObject(rawBody)
+            json.optJSONObject("error")?.optString("message")
+                ?: json.optString("message", "")
+        } catch (_: Exception) {
+            ""
+        }
+        return when (code) {
+            401 -> "مفتاح غير صالح (401)"
+            402 -> "انتهى الرصيد أو الحد المجاني (402)"
+            403 -> "غير مسموح بالوصول (403)"
+            404 -> "الموديل غير موجود (404)"
+            429 -> "تم تجاوز حد الطلبات (429)"
+            else -> if (parsedMsg.isNotBlank()) "خطأ $code: ${parsedMsg.take(120)}" else "خطأ HTTP $code"
+        }
+    }
+
+    companion object {
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    }
+}

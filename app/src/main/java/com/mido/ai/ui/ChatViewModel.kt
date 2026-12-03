@@ -1,0 +1,579 @@
+package com.mido.ai.ui
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.mido.ai.MidoAiApp
+import com.mido.ai.audio.AudioRecorderHelper
+import com.mido.ai.audio.TtsManager
+import com.mido.ai.data.local.AppSettings
+import com.mido.ai.data.local.ConversationEntity
+import com.mido.ai.data.local.MessageEntity
+import com.mido.ai.data.local.ReasoningEffort
+import com.mido.ai.data.remote.AiModelInfo
+import com.mido.ai.data.remote.AiProvider
+import com.mido.ai.data.remote.CloudSyncState
+import com.mido.ai.data.remote.CloudUserProfile
+import com.mido.ai.data.remote.StreamEvent
+import com.mido.ai.update.AppUpdater
+import com.mido.ai.update.UpdateState
+import com.mido.ai.util.AttachmentHelper
+import com.mido.ai.util.PendingAttachment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as MidoAiApp
+    private val dao = app.database.chatDao()
+    val settingsManager = app.settingsManager
+    val cloudSyncManager = app.cloudSyncManager
+    private val aiClient = app.aiClient
+
+    val cloudUser: StateFlow<CloudUserProfile?> = cloudSyncManager.currentUser
+    val cloudSyncState: StateFlow<CloudSyncState> = cloudSyncManager.syncState
+
+    val audioRecorder = AudioRecorderHelper(application)
+    val ttsManager = TtsManager(application)
+    private val appUpdater = AppUpdater(application)
+
+    val settings: StateFlow<AppSettings> = settingsManager.settings
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    val conversations: StateFlow<List<ConversationEntity>> = _searchQuery
+        .flatMapLatest { q ->
+            if (q.isBlank()) dao.observeConversations() else dao.searchConversations(q.trim())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _currentConversationId = MutableStateFlow<Long?>(null)
+    val currentConversationId: StateFlow<Long?> = _currentConversationId.asStateFlow()
+
+    val currentMessages: StateFlow<List<MessageEntity>> = _currentConversationId
+        .flatMapLatest { id ->
+            if (id == null) flowOf(emptyList()) else dao.observeMessages(id)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _inputText = MutableStateFlow("")
+    val inputText: StateFlow<String> = _inputText.asStateFlow()
+
+    private val _pendingAttachment = MutableStateFlow<PendingAttachment?>(null)
+    val pendingAttachment: StateFlow<PendingAttachment?> = _pendingAttachment.asStateFlow()
+
+    private val _isProcessingAttachment = MutableStateFlow(false)
+    val isProcessingAttachment: StateFlow<Boolean> = _isProcessingAttachment.asStateFlow()
+
+    private val _isStreaming = MutableStateFlow(false)
+    val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
+
+    private val _isRecordingVoice = MutableStateFlow(false)
+    val isRecordingVoice: StateFlow<Boolean> = _isRecordingVoice.asStateFlow()
+
+    private val _isTranscribing = MutableStateFlow(false)
+    val isTranscribing: StateFlow<Boolean> = _isTranscribing.asStateFlow()
+
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    private val _isRefreshingModels = MutableStateFlow(false)
+    val isRefreshingModels: StateFlow<Boolean> = _isRefreshingModels.asStateFlow()
+
+    private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+
+    private val _postUpdateChangelog = MutableStateFlow<String?>(null)
+    val postUpdateChangelog: StateFlow<String?> = _postUpdateChangelog.asStateFlow()
+
+    private var streamJob: Job? = null
+    private var ephemeralConversationId: Long? = null
+
+    init {
+        _postUpdateChangelog.value = settingsManager.checkPostUpdateChangelog()
+        if (settings.value.autoCheckUpdates) {
+            checkForUpdates(manual = false)
+        }
+        cloudSyncManager.scheduleAutoSync()
+    }
+
+    fun dismissPostUpdateChangelog() {
+        _postUpdateChangelog.value = null
+    }
+
+    fun checkForUpdates(manual: Boolean = false) {
+        val current = _updateState.value
+        if (current is UpdateState.Checking || current is UpdateState.Downloading) return
+        val repo = settings.value.updateRepo
+        if (repo.isBlank()) {
+            if (manual) _updateState.value = UpdateState.Error("حدد اسم مستودع GitHub أولا")
+            return
+        }
+
+        viewModelScope.launch {
+            if (manual) _updateState.value = UpdateState.Checking
+            val res = appUpdater.checkForUpdate(repo)
+            res.onSuccess { info ->
+                if (info != null) {
+                    _updateState.value = UpdateState.Available(info)
+                } else {
+                    _updateState.value = if (manual) UpdateState.UpToDate else UpdateState.Idle
+                }
+            }.onFailure { err ->
+                _updateState.value = if (manual) {
+                    UpdateState.Error(err.localizedMessage ?: "تعذر الاتصال بـ GitHub")
+                } else {
+                    UpdateState.Idle
+                }
+            }
+        }
+    }
+
+    fun startUpdateDownload() {
+        val info = (_updateState.value as? UpdateState.Available)?.info ?: return
+        viewModelScope.launch {
+            _updateState.value = UpdateState.Downloading(info, 0)
+            val res = appUpdater.downloadApk(info) { pct ->
+                _updateState.value = UpdateState.Downloading(info, pct)
+            }
+            res.onSuccess { file ->
+                if (appUpdater.canInstallPackages()) {
+                    _updateState.value = if (info.force) UpdateState.Available(info) else UpdateState.Idle
+                    appUpdater.launchApkInstaller(file)
+                } else {
+                    _updateState.value = UpdateState.NeedInstallPermission(info, file)
+                }
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "فشل تحميل التحديث"
+                _updateState.value = UpdateState.Available(info)
+            }
+        }
+    }
+
+    fun openInstallPermissionSettings() {
+        appUpdater.openInstallPermissionSettings()
+    }
+
+    fun retryPendingInstallIfPermitted() {
+        val state = _updateState.value as? UpdateState.NeedInstallPermission ?: return
+        if (appUpdater.canInstallPackages() && state.apkFile.exists()) {
+            _updateState.value = if (state.info.force) UpdateState.Available(state.info) else UpdateState.Idle
+            appUpdater.launchApkInstaller(state.apkFile)
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        val state = _updateState.value
+        val isForced = when (state) {
+            is UpdateState.Available -> state.info.force
+            is UpdateState.Downloading -> true
+            is UpdateState.NeedInstallPermission -> state.info.force
+            else -> false
+        }
+        if (!isForced) {
+            _updateState.value = UpdateState.Idle
+        }
+    }
+
+    fun resetUpdateBannerState() {
+        if (_updateState.value is UpdateState.UpToDate || _updateState.value is UpdateState.Error) {
+            _updateState.value = UpdateState.Idle
+        }
+    }
+
+    private fun cleanupEphemeralIfNeeded() {
+        val tempId = ephemeralConversationId ?: return
+        ephemeralConversationId = null
+        viewModelScope.launch {
+            dao.deleteConversation(tempId)
+        }
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun updateInputText(text: String) {
+        _inputText.value = text
+    }
+
+    fun clearStatusBanner() {
+        _statusBanner.value = null
+    }
+
+    fun startNewChat() {
+        stopGeneration()
+        ttsManager.stop()
+        cleanupEphemeralIfNeeded()
+        _currentConversationId.value = null
+        _pendingAttachment.value = null
+        _statusBanner.value = null
+    }
+
+    fun openConversation(conversationId: Long) {
+        stopGeneration()
+        ttsManager.stop()
+        if (conversationId != ephemeralConversationId) {
+            cleanupEphemeralIfNeeded()
+        }
+        _currentConversationId.value = conversationId
+        _statusBanner.value = null
+    }
+
+    fun deleteConversation(conversationId: Long) {
+        viewModelScope.launch {
+            val targetCreatedAt = dao.getConversationById(conversationId)?.createdAt
+            if (_currentConversationId.value == conversationId) {
+                startNewChat()
+            }
+            dao.deleteConversation(conversationId)
+            if (targetCreatedAt != null && conversationId != ephemeralConversationId) {
+                cloudSyncManager.scheduleConversationDelete(targetCreatedAt)
+            }
+        }
+    }
+
+    fun clearAllHistory() {
+        viewModelScope.launch {
+            startNewChat()
+            dao.deleteAllConversations()
+            cloudSyncManager.scheduleDeleteAllConversations()
+            _statusBanner.value = "تم مسح جميع المحادثات"
+        }
+    }
+
+    fun attachImageUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _isProcessingAttachment.value = true
+            val att = AttachmentHelper.saveImageFromUri(getApplication(), uri)
+            _isProcessingAttachment.value = false
+            if (att != null) {
+                _pendingAttachment.value = att
+            } else {
+                _statusBanner.value = "تعذر قراءة الصورة"
+            }
+        }
+    }
+
+    fun attachAnyUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _isProcessingAttachment.value = true
+            val att = AttachmentHelper.processAnyAttachment(getApplication(), uri) { audioFile ->
+                aiClient.transcribeAudioWithGroq(audioFile)
+            }
+            _isProcessingAttachment.value = false
+            if (att != null) {
+                _pendingAttachment.value = att
+            } else {
+                _statusBanner.value = "تعذر معالجة الملف المرفق"
+            }
+        }
+    }
+
+    fun clearAttachment() {
+        _pendingAttachment.value = null
+    }
+
+    fun startVoiceRecording() {
+        ttsManager.stop()
+        val file = audioRecorder.startRecording()
+        if (file != null) {
+            _isRecordingVoice.value = true
+            _statusBanner.value = "جاري تسجيل الصوت..."
+        } else {
+            _statusBanner.value = "تعذر تشغيل الميكروفون"
+        }
+    }
+
+    fun stopVoiceRecordingAndTranscribe() {
+        if (!_isRecordingVoice.value) return
+        _isRecordingVoice.value = false
+        val file = audioRecorder.stopRecording()
+        if (file == null) {
+            _statusBanner.value = "التسجيل قصير جدا"
+            return
+        }
+
+        _isTranscribing.value = true
+        _statusBanner.value = "جاري تحويل الصوت لنص عبر Groq Whisper..."
+        viewModelScope.launch {
+            val res = aiClient.transcribeAudioWithGroq(file)
+            file.delete()
+            _isTranscribing.value = false
+            res.onSuccess { text ->
+                _statusBanner.value = null
+                val merged = if (_inputText.value.isBlank()) text else "${_inputText.value.trim()} $text"
+                if (settings.value.autoSendVoice) {
+                    _inputText.value = merged
+                    sendMessage()
+                } else {
+                    _inputText.value = merged
+                }
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "فشل تحويل الصوت"
+            }
+        }
+    }
+
+    fun cancelVoiceRecording() {
+        _isRecordingVoice.value = false
+        audioRecorder.stopAndDiscard()
+        _statusBanner.value = null
+    }
+
+    fun sendMessage(overridePrompt: String? = null) {
+        if (_isStreaming.value) return
+
+        val textToSend = (overridePrompt ?: _inputText.value).trim()
+        val attachment = _pendingAttachment.value
+        if (textToSend.isBlank() && attachment == null) return
+
+        val currentSettings = settings.value
+        if (overridePrompt == null) {
+            _inputText.value = ""
+            _pendingAttachment.value = null
+        }
+        _statusBanner.value = null
+        ttsManager.stop()
+
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            var convId = _currentConversationId.value
+            if (convId == null) {
+                val titleSeed = textToSend.ifBlank { attachment?.displayName ?: "محادثة جديدة" }
+                val cleanTitle = titleSeed.replace('\n', ' ').take(42)
+                convId = dao.insertConversation(
+                    ConversationEntity(
+                        title = cleanTitle,
+                        createdAt = now,
+                        updatedAt = now,
+                        lastProvider = currentSettings.selectedProvider.id,
+                        lastModel = currentSettings.selectedModelId
+                    )
+                )
+                _currentConversationId.value = convId
+                if (!currentSettings.saveChatHistory) {
+                    ephemeralConversationId = convId
+                }
+            }
+
+            dao.insertMessage(
+                MessageEntity(
+                    conversationId = convId,
+                    role = "user",
+                    content = textToSend,
+                    imagePath = attachment?.localImagePath,
+                    attachmentName = attachment?.takeIf { !it.extractedText.isNullOrBlank() }?.displayName,
+                    attachmentText = attachment?.extractedText,
+                    timestamp = now
+                )
+            )
+
+            launchAssistantStream(convId)
+        }
+    }
+
+    fun regenerateLastResponse() {
+        if (_isStreaming.value) return
+        val convId = _currentConversationId.value ?: return
+        viewModelScope.launch {
+            val msgs = dao.getMessagesSync(convId)
+            val lastMsg = msgs.lastOrNull() ?: return@launch
+            if (lastMsg.role == "assistant") {
+                dao.deleteMessage(lastMsg.id)
+            }
+            launchAssistantStream(convId)
+        }
+    }
+
+    private fun launchAssistantStream(conversationId: Long) {
+        streamJob?.cancel()
+        _isStreaming.value = true
+
+        streamJob = viewModelScope.launch {
+            val history = dao.getMessagesSync(conversationId)
+            val currentSettings = settings.value
+
+            val assistantMsgId = dao.insertMessage(
+                MessageEntity(
+                    conversationId = conversationId,
+                    role = "assistant",
+                    content = "",
+                    thinking = "",
+                    modelUsed = "${currentSettings.selectedProvider.displayName} • ${currentSettings.selectedModelId.substringAfterLast("/")}",
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+
+            val contentBuilder = StringBuilder()
+            val thinkingBuilder = StringBuilder()
+            var activeModelLabel = "${currentSettings.selectedProvider.displayName} • ${currentSettings.selectedModelId.substringAfterLast("/")}"
+            var lastDbSyncTime = 0L
+
+            suspend fun flushToDb(force: Boolean = false, isError: Boolean = false) {
+                val now = System.currentTimeMillis()
+                if (!force && now - lastDbSyncTime < 75L) return
+                lastDbSyncTime = now
+                dao.updateMessage(
+                    MessageEntity(
+                        id = assistantMsgId,
+                        conversationId = conversationId,
+                        role = "assistant",
+                        content = contentBuilder.toString(),
+                        thinking = thinkingBuilder.toString(),
+                        modelUsed = activeModelLabel,
+                        timestamp = now,
+                        isError = isError
+                    )
+                )
+            }
+
+            try {
+                aiClient.streamChatWithFallback(history, currentSettings).collect { event ->
+                    when (event) {
+                        is StreamEvent.ProviderSelected -> {
+                            activeModelLabel = "${event.provider.displayName} • ${event.modelId.substringAfterLast("/")}"
+                            if (event.fallbackNotice != null) {
+                                _statusBanner.value = event.fallbackNotice
+                            }
+                            flushToDb(force = true)
+                        }
+
+                        is StreamEvent.ThinkingDelta -> {
+                            thinkingBuilder.append(event.text)
+                            flushToDb(force = false)
+                        }
+
+                        is StreamEvent.ContentDelta -> {
+                            contentBuilder.append(event.text)
+                            flushToDb(force = false)
+                        }
+
+                        is StreamEvent.Finished -> {
+                            activeModelLabel = "${event.provider.displayName} • ${event.modelId.substringAfterLast("/")}"
+                            settingsManager.recordAiRequestCompleted()
+                            flushToDb(force = true)
+                            dao.touchConversation(
+                                id = conversationId,
+                                updatedAt = System.currentTimeMillis(),
+                                provider = event.provider.id,
+                                model = event.modelId
+                            )
+                            if (currentSettings.saveChatHistory && conversationId != ephemeralConversationId) {
+                                cloudSyncManager.scheduleConversationPush(conversationId)
+                            }
+                            if (currentSettings.autoSpeakReplies && contentBuilder.isNotEmpty()) {
+                                ttsManager.speakOrToggle(assistantMsgId, contentBuilder.toString())
+                            }
+                        }
+
+                        is StreamEvent.Failed -> {
+                            if (contentBuilder.isEmpty()) {
+                                contentBuilder.append(event.errorMessage)
+                                flushToDb(force = true, isError = true)
+                            } else {
+                                flushToDb(force = true)
+                            }
+                        }
+                    }
+                }
+            } finally {
+                _isStreaming.value = false
+            }
+        }
+    }
+
+    fun stopGeneration() {
+        aiClient.cancelActiveRequest()
+        streamJob?.cancel()
+        streamJob = null
+        _isStreaming.value = false
+    }
+
+    fun selectModel(provider: AiProvider, modelId: String) {
+        settingsManager.selectModel(provider, modelId)
+    }
+
+    fun setReasoningEffort(effort: ReasoningEffort) {
+        settingsManager.setReasoningEffort(effort)
+    }
+
+    fun getModelsFor(provider: AiProvider): List<AiModelInfo> =
+        settingsManager.getModelsFor(provider)
+
+    fun refreshLiveModels(provider: AiProvider) {
+        viewModelScope.launch {
+            _isRefreshingModels.value = true
+            val res = aiClient.fetchLiveModels(provider)
+            _isRefreshingModels.value = false
+            res.onSuccess { list ->
+                _statusBanner.value = "تم تحديث ${list.size} موديل من ${provider.displayName}"
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "فشل تحديث الموديلات"
+            }
+        }
+    }
+
+    suspend fun testProvider(provider: AiProvider): Result<String> {
+        return aiClient.testProviderConnection(provider)
+    }
+
+    suspend fun exportCurrentChatIntent(): Intent? = withContext(Dispatchers.IO) {
+        val convId = _currentConversationId.value ?: return@withContext null
+        val conv = dao.getConversationById(convId) ?: return@withContext null
+        val msgs = dao.getMessagesSync(convId)
+        if (msgs.isEmpty()) return@withContext null
+
+        val md = buildString {
+            append("# ${conv.title}\n")
+            append("_Exported from Mido-Ai (Eng/AhmedMido)_\n\n---\n\n")
+            for (m in msgs) {
+                val sender = if (m.role == "user") "**أنت**" else "**Mido-Ai (${m.modelUsed})**"
+                append("### $sender\n\n")
+                if (m.thinking.isNotBlank()) {
+                    append("> تفكير النموذج:\n> ${m.thinking.replace("\n", "\n> ")}\n\n")
+                }
+                append(m.content)
+                append("\n\n---\n\n")
+            }
+        }
+
+        val exportDir = File(getApplication<Application>().filesDir, "exports").apply { mkdirs() }
+        val file = File(exportDir, "MidoAi_Chat_${convId}.md")
+        file.writeText(md, Charsets.UTF_8)
+
+        val uri = FileProvider.getUriForFile(
+            getApplication(),
+            "${getApplication<Application>().packageName}.fileprovider",
+            file
+        )
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/markdown"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        stopGeneration()
+        audioRecorder.stopAndDiscard()
+        ttsManager.release()
+    }
+}

@@ -1,0 +1,14 @@
+-keepattributes Signature
+-keepattributes *Annotation*
+-keep class com.mido.ai.data.local.** { *; }
+-keep class com.tom_roush.pdfbox.** { *; }
+-keep class org.apache.pdfbox.** { *; }
+-keep class org.fontbox.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn java.awt.**
+-dontwarn javax.imageio.**
+-dontwarn org.w3c.dom.**
+-dontwarn com.gemalto.jp2.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.spongycastle.**

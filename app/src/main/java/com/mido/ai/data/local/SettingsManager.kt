@@ -1,0 +1,556 @@
+package com.mido.ai.data.local
+
+import android.content.Context
+import android.graphics.Typeface
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.mido.ai.BuildConfig
+import com.mido.ai.data.remote.AiModelInfo
+import com.mido.ai.data.remote.AiProvider
+import com.mido.ai.data.remote.DefaultModelCatalog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+enum class AiPersona(
+    val id: String,
+    val labelAr: String,
+    val promptInstruction: String
+) {
+    DEFAULT("default", "افتراضي ذكي", ""),
+    PROFESSIONAL("professional", "احترافي", "التزم بأسلوب احترافي دقيق ومنظم ومباشر بدون حشو."),
+    PROGRAMMER("programmer", "مبرمج خبير", "أنت مهندس برمجيات خبير: قدّم حلولا عملية وأكوادا نظيفة بدون إطالة."),
+    CONCISE("concise", "مختصر وسريع", "أجب بأقصى اختصار ووضوح في نقاط مباشرة.");
+
+    companion object {
+        fun fromId(id: String?): AiPersona =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DEFAULT
+    }
+}
+
+enum class AppFontStyle(val id: String, val labelAr: String) {
+    IBM_PLEX_ARABIC("ibm_plex", "IBM Plex Sans Arabic (شبيه الآيفون)"),
+    SYSTEM_DEFAULT("system", "الخط الافتراضي للنظام"),
+    CUSTOM_FILE("custom", "خط مخصص من الجهاز");
+
+    companion object {
+        fun fromId(id: String?): AppFontStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: IBM_PLEX_ARABIC
+    }
+}
+
+enum class ReasoningEffort(val apiValue: String, val labelAr: String) {
+    LOW("low", "منخفض"),
+    MEDIUM("medium", "متوسط"),
+    HIGH("high", "مرتفع");
+
+    companion object {
+        fun fromValue(value: String?): ReasoningEffort =
+            entries.firstOrNull { it.apiValue.equals(value, ignoreCase = true) } ?: HIGH
+    }
+}
+
+data class AppSettings(
+    val selectedProvider: AiProvider = AiProvider.GROQ,
+    val selectedModelId: String = AiProvider.GROQ.defaultModel,
+    val reasoningEffort: ReasoningEffort = ReasoningEffort.HIGH,
+    val autoFallback: Boolean = true,
+    val oledPureBlack: Boolean = true,
+    val fontStyle: AppFontStyle = AppFontStyle.IBM_PLEX_ARABIC,
+    val customFontPath: String = "",
+    val customFontName: String = "",
+    val autoSpeakReplies: Boolean = false,
+    val autoSendVoice: Boolean = false,
+    val saveChatHistory: Boolean = true,
+    val customMemory: String = "",
+    val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+    val persona: AiPersona = AiPersona.DEFAULT,
+    val todayRequests: Int = 0,
+    val dailySoftLimit: Int = 100,
+    val totalRequests: Int = 0,
+    val autoCheckUpdates: Boolean = true,
+    val updateRepo: String = BuildConfig.UPDATE_REPO,
+    val userKeys: Map<AiProvider, String> = emptyMap(),
+    val liveModels: Map<AiProvider, List<AiModelInfo>> = emptyMap()
+) {
+    companion object {
+        const val DEFAULT_SYSTEM_PROMPT =
+            "أنت Mido-Ai، مساعد ذكاء اصطناعي ذكي جدا ودقيق ومفيد. أجب بنفس لغة المستخدم (العربية أو الإنجليزية) بأسلوب واضح ومرتب، واكتب الأكواد داخل كتل Markdown نظيفة."
+    }
+}
+
+class SettingsManager(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val crypto = KeyStoreCrypto(appContext)
+    var onSyncedSettingsChanged: (() -> Unit)? = null
+
+    private val _settings = MutableStateFlow(loadSettings())
+    val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    private fun loadSettings(): AppSettings {
+        val provider = AiProvider.fromId(prefs.getString(KEY_PROVIDER, AiProvider.GROQ.id))
+        val modelId = prefs.getString(KEY_MODEL, provider.defaultModel) ?: provider.defaultModel
+        val effort = ReasoningEffort.fromValue(prefs.getString(KEY_EFFORT, ReasoningEffort.HIGH.apiValue))
+        val customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: ""
+        val customFontExists = customFontPath.isNotBlank() && File(customFontPath).isFile
+        var fontStyle = AppFontStyle.fromId(prefs.getString(KEY_FONT_STYLE, AppFontStyle.IBM_PLEX_ARABIC.id))
+        if (fontStyle == AppFontStyle.CUSTOM_FILE && !customFontExists) {
+            fontStyle = AppFontStyle.IBM_PLEX_ARABIC
+        }
+
+        val keys = AiProvider.entries.associateWith { p ->
+            crypto.getDecryptedString("api_keys_${p.id}")
+        }
+        val cachedModels = loadCachedModels()
+        val todayStr = LocalDate.now().toString()
+        val storedDate = prefs.getString(KEY_USAGE_DATE, "") ?: ""
+        val todayRequests = if (storedDate == todayStr) {
+            prefs.getInt(KEY_TODAY_REQUESTS, 0)
+        } else {
+            prefs.edit()
+                .putString(KEY_USAGE_DATE, todayStr)
+                .putInt(KEY_TODAY_REQUESTS, 0)
+                .apply()
+            0
+        }
+
+        return AppSettings(
+            selectedProvider = provider,
+            selectedModelId = modelId,
+            reasoningEffort = effort,
+            autoFallback = prefs.getBoolean(KEY_AUTO_FALLBACK, true),
+            oledPureBlack = prefs.getBoolean(KEY_OLED_BLACK, true),
+            fontStyle = fontStyle,
+            customFontPath = if (customFontExists) customFontPath else "",
+            customFontName = if (customFontExists) (prefs.getString(KEY_CUSTOM_FONT_NAME, "") ?: "") else "",
+            autoSpeakReplies = prefs.getBoolean(KEY_AUTO_SPEAK, false),
+            autoSendVoice = prefs.getBoolean(KEY_AUTO_SEND_VOICE, false),
+            saveChatHistory = prefs.getBoolean(KEY_SAVE_HISTORY, true),
+            customMemory = prefs.getString(KEY_MEMORY, "") ?: "",
+            systemPrompt = prefs.getString(KEY_SYSTEM_PROMPT, AppSettings.DEFAULT_SYSTEM_PROMPT)
+                ?: AppSettings.DEFAULT_SYSTEM_PROMPT,
+            persona = AiPersona.fromId(prefs.getString(KEY_PERSONA, AiPersona.DEFAULT.id)),
+            todayRequests = todayRequests,
+            dailySoftLimit = DAILY_SOFT_LIMIT,
+            totalRequests = prefs.getInt(KEY_TOTAL_REQUESTS, 0),
+            autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true),
+            updateRepo = prefs.getString(KEY_UPDATE_REPO, BuildConfig.UPDATE_REPO)
+                ?.takeIf { it.isNotBlank() } ?: BuildConfig.UPDATE_REPO,
+            userKeys = keys,
+            liveModels = cachedModels
+        )
+    }
+
+    fun selectModel(provider: AiProvider, modelId: String) {
+        prefs.edit()
+            .putString(KEY_PROVIDER, provider.id)
+            .putString(KEY_MODEL, modelId)
+            .apply()
+        _settings.value = _settings.value.copy(
+            selectedProvider = provider,
+            selectedModelId = modelId
+        )
+    }
+
+    fun setReasoningEffort(effort: ReasoningEffort) {
+        prefs.edit().putString(KEY_EFFORT, effort.apiValue).apply()
+        _settings.value = _settings.value.copy(reasoningEffort = effort)
+    }
+
+    fun setAutoFallback(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_AUTO_FALLBACK, enabled)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(autoFallback = enabled)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setOledPureBlack(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_OLED_BLACK, enabled)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(oledPureBlack = enabled)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setFontStyle(style: AppFontStyle) {
+        val resolvedStyle = if (style == AppFontStyle.CUSTOM_FILE &&
+            (_settings.value.customFontPath.isBlank() || !File(_settings.value.customFontPath).isFile)
+        ) {
+            AppFontStyle.IBM_PLEX_ARABIC
+        } else {
+            style
+        }
+        prefs.edit()
+            .putString(KEY_FONT_STYLE, resolvedStyle.id)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(fontStyle = resolvedStyle)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    /** Copies and validates a user-chosen TTF/OTF font into app storage so Compose updates live. */
+    fun importCustomFontFromUri(uri: Uri): Result<String> {
+        return runCatching {
+            val resolver = appContext.contentResolver
+            val displayName = resolveDisplayName(uri) ?: "custom_font.ttf"
+            val fontsDir = File(appContext.filesDir, "fonts").apply { mkdirs() }
+            val tempFile = File(fontsDir, "temp_import_font.ttf")
+
+            resolver.openInputStream(uri)?.use { input ->
+                tempFile.outputStream().use { output ->
+                    val buffer = ByteArray(8192)
+                    var totalBytes = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        totalBytes += read
+                        require(totalBytes <= MAX_CUSTOM_FONT_BYTES) {
+                            "حجم ملف الخط كبير جدا (الحد الأقصى 20 ميجابايت)"
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
+            } ?: error("تعذر قراءة ملف الخط المحدد")
+
+            if (!hasValidFontHeader(tempFile)) {
+                tempFile.delete()
+                error("الملف المختار ليس ملف خط TTF أو OTF صالح")
+            }
+
+            try {
+                Typeface.createFromFile(tempFile)
+            } catch (e: Exception) {
+                tempFile.delete()
+                throw IllegalArgumentException("ملف الخط تالف أو غير مدعوم على النظام", e)
+            }
+
+            // Unique timestamped path ensures Compose remember(fontStyle, customFontPath) reloads immediately.
+            val targetFile = File(fontsDir, "custom_user_font_${System.currentTimeMillis()}.ttf")
+            if (!tempFile.renameTo(targetFile)) {
+                tempFile.copyTo(targetFile, overwrite = true)
+                tempFile.delete()
+            }
+
+            fontsDir.listFiles()?.forEach { file ->
+                if (file.name.startsWith("custom_user_font_") && file.absolutePath != targetFile.absolutePath) {
+                    file.delete()
+                }
+            }
+
+            prefs.edit()
+                .putString(KEY_CUSTOM_FONT_PATH, targetFile.absolutePath)
+                .putString(KEY_CUSTOM_FONT_NAME, displayName)
+                .putString(KEY_FONT_STYLE, AppFontStyle.CUSTOM_FILE.id)
+                .apply()
+
+            _settings.value = _settings.value.copy(
+                fontStyle = AppFontStyle.CUSTOM_FILE,
+                customFontPath = targetFile.absolutePath,
+                customFontName = displayName
+            )
+            displayName
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? {
+        appContext.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) return cursor.getString(idx)?.takeIf { it.isNotBlank() }
+            }
+        }
+        return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+    }
+
+    private fun hasValidFontHeader(file: File): Boolean {
+        if (!file.isFile || file.length() < 12) return false
+        val header = ByteArray(4)
+        file.inputStream().use { input ->
+            if (input.read(header) < 4) return false
+        }
+        val b0 = header[0].toInt() and 0xFF
+        val b1 = header[1].toInt() and 0xFF
+        val b2 = header[2].toInt() and 0xFF
+        val b3 = header[3].toInt() and 0xFF
+        val isTtf = b0 == 0x00 && b1 == 0x01 && b2 == 0x00 && b3 == 0x00
+        val tag = String(header, Charsets.US_ASCII)
+        return isTtf || tag == "OTTO" || tag == "true" || tag == "ttcf"
+    }
+
+    fun setAutoSpeakReplies(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_AUTO_SPEAK, enabled)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(autoSpeakReplies = enabled)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setAutoSendVoice(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_AUTO_SEND_VOICE, enabled)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(autoSendVoice = enabled)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun setSaveChatHistory(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SAVE_HISTORY, enabled).apply()
+        _settings.value = _settings.value.copy(saveChatHistory = enabled)
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_CHECK_UPDATES, enabled).apply()
+        _settings.value = _settings.value.copy(autoCheckUpdates = enabled)
+    }
+
+    fun setUpdateRepo(repo: String) {
+        val clean = repo.trim().trim('/').ifBlank { BuildConfig.UPDATE_REPO }
+        prefs.edit().putString(KEY_UPDATE_REPO, clean).apply()
+        _settings.value = _settings.value.copy(updateRepo = clean)
+    }
+
+    fun updateMemoryAndPrompt(memory: String, systemPrompt: String) {
+        val cleanPrompt = systemPrompt.ifBlank { AppSettings.DEFAULT_SYSTEM_PROMPT }
+        prefs.edit()
+            .putString(KEY_MEMORY, memory.trim())
+            .putString(KEY_SYSTEM_PROMPT, cleanPrompt.trim())
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(
+            customMemory = memory.trim(),
+            systemPrompt = cleanPrompt.trim()
+        )
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun saveUserApiKeys(provider: AiProvider, rawKeysInput: String) {
+        val normalized = rawKeysInput.trim()
+        crypto.putEncryptedString("api_keys_${provider.id}", normalized)
+        val updated = _settings.value.userKeys.toMutableMap()
+        updated[provider] = normalized
+        _settings.value = _settings.value.copy(userKeys = updated)
+    }
+
+    fun saveLiveModels(provider: AiProvider, models: List<AiModelInfo>) {
+        if (models.isEmpty()) return
+        val arr = JSONArray()
+        models.forEach { m ->
+            arr.put(JSONObject().apply {
+                put("id", m.id)
+                put("label", m.label)
+                put("vision", m.supportsVision)
+                put("reasoning", m.supportsReasoningEffort)
+                put("badge", m.badge)
+            })
+        }
+        prefs.edit().putString("cached_models_${provider.id}", arr.toString()).apply()
+        val updated = _settings.value.liveModels.toMutableMap()
+        updated[provider] = models
+        _settings.value = _settings.value.copy(liveModels = updated)
+    }
+
+    private fun loadCachedModels(): Map<AiProvider, List<AiModelInfo>> {
+        val result = mutableMapOf<AiProvider, List<AiModelInfo>>()
+        for (provider in AiProvider.entries) {
+            val raw = prefs.getString("cached_models_${provider.id}", null) ?: continue
+            try {
+                val arr = JSONArray(raw)
+                val list = mutableListOf<AiModelInfo>()
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val id = obj.optString("id")
+                    if (id.isNotBlank()) {
+                        list.add(
+                            AiModelInfo(
+                                id = id,
+                                label = obj.optString("label", id),
+                                provider = provider,
+                                supportsVision = obj.optBoolean("vision", false),
+                                supportsReasoningEffort = obj.optBoolean("reasoning", false),
+                                badge = obj.optString("badge", "")
+                            )
+                        )
+                    }
+                }
+                if (list.isNotEmpty()) result[provider] = list
+            } catch (_: Exception) {
+                // Ignore corrupted cache
+            }
+        }
+        return result
+    }
+
+    fun getModelsFor(provider: AiProvider): List<AiModelInfo> {
+        return _settings.value.liveModels[provider]?.takeIf { it.isNotEmpty() }
+            ?: DefaultModelCatalog.getModelsFor(provider)
+    }
+
+    fun getBuiltInSecretRaw(provider: AiProvider): String = when (provider) {
+        AiProvider.GROQ -> BuildConfig.GROQ_API_KEY
+        AiProvider.OPENROUTER -> BuildConfig.OPENROUTER_API_KEY
+        AiProvider.GEMINI -> BuildConfig.GEMINI_API_KEY
+        AiProvider.NVIDIA -> BuildConfig.NVIDIA_API_KEY
+    }
+
+    fun hasBuiltInSecret(provider: AiProvider): Boolean =
+        parseKeyList(getBuiltInSecretRaw(provider)).isNotEmpty()
+
+    /**
+     * Returns all active API keys for a provider:
+     * user-entered keys (encrypted locally) first, followed by GitHub Secret BuildConfig keys.
+     */
+    fun getEffectiveKeys(provider: AiProvider): List<String> {
+        val userList = parseKeyList(_settings.value.userKeys[provider].orEmpty())
+        val builtInList = parseKeyList(getBuiltInSecretRaw(provider))
+        return (userList + builtInList).distinct()
+    }
+
+    fun getTotalActiveProvidersCount(): Int =
+        AiProvider.entries.count { getEffectiveKeys(it).isNotEmpty() }
+
+    fun getTotalConfiguredKeysCount(): Int =
+        AiProvider.entries.sumOf { getEffectiveKeys(it).size }
+
+    fun setPersona(persona: AiPersona) {
+        prefs.edit()
+            .putString(KEY_PERSONA, persona.id)
+            .putLong(KEY_SETTINGS_UPDATED_AT, System.currentTimeMillis())
+            .apply()
+        _settings.value = _settings.value.copy(persona = persona)
+        onSyncedSettingsChanged?.invoke()
+    }
+
+    fun getSettingsUpdatedAt(): Long = prefs.getLong(KEY_SETTINGS_UPDATED_AT, 0L)
+
+    fun applyCloudSettings(
+        customMemory: String,
+        systemPrompt: String,
+        personaId: String,
+        fontStyleId: String,
+        oledPureBlack: Boolean,
+        autoFallback: Boolean,
+        autoSpeakReplies: Boolean,
+        autoSendVoice: Boolean,
+        cloudUpdatedAt: Long
+    ) {
+        val current = _settings.value
+        val resolvedPersona = AiPersona.fromId(personaId)
+        val resolvedFont = AppFontStyle.fromId(fontStyleId).let { style ->
+            if (style == AppFontStyle.CUSTOM_FILE && current.customFontPath.isBlank()) {
+                AppFontStyle.IBM_PLEX_ARABIC
+            } else {
+                style
+            }
+        }
+        val cleanPrompt = systemPrompt.ifBlank { AppSettings.DEFAULT_SYSTEM_PROMPT }
+        val cleanMem = customMemory.ifBlank { current.customMemory }
+
+        prefs.edit()
+            .putString(KEY_MEMORY, cleanMem.trim())
+            .putString(KEY_SYSTEM_PROMPT, cleanPrompt.trim())
+            .putString(KEY_PERSONA, resolvedPersona.id)
+            .putString(KEY_FONT_STYLE, resolvedFont.id)
+            .putBoolean(KEY_OLED_BLACK, oledPureBlack)
+            .putBoolean(KEY_AUTO_FALLBACK, autoFallback)
+            .putBoolean(KEY_AUTO_SPEAK, autoSpeakReplies)
+            .putBoolean(KEY_AUTO_SEND_VOICE, autoSendVoice)
+            .putLong(KEY_SETTINGS_UPDATED_AT, cloudUpdatedAt)
+            .apply()
+
+        _settings.value = current.copy(
+            customMemory = cleanMem.trim(),
+            systemPrompt = cleanPrompt.trim(),
+            persona = resolvedPersona,
+            fontStyle = resolvedFont,
+            oledPureBlack = oledPureBlack,
+            autoFallback = autoFallback,
+            autoSpeakReplies = autoSpeakReplies,
+            autoSendVoice = autoSendVoice
+        )
+    }
+
+    fun recordAiRequestCompleted() {
+        val todayStr = LocalDate.now().toString()
+        val storedDate = prefs.getString(KEY_USAGE_DATE, "") ?: ""
+        val currentToday = if (storedDate == todayStr) prefs.getInt(KEY_TODAY_REQUESTS, 0) else 0
+        val nextToday = currentToday + 1
+        val nextTotal = prefs.getInt(KEY_TOTAL_REQUESTS, 0) + 1
+        prefs.edit()
+            .putString(KEY_USAGE_DATE, todayStr)
+            .putInt(KEY_TODAY_REQUESTS, nextToday)
+            .putInt(KEY_TOTAL_REQUESTS, nextTotal)
+            .apply()
+        _settings.value = _settings.value.copy(
+            todayRequests = nextToday,
+            totalRequests = nextTotal
+        )
+    }
+
+    fun getFormattedResetDateAr(): String {
+        val tomorrow = LocalDate.now().plusDays(1)
+        val formatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ar"))
+        return tomorrow.format(formatter)
+    }
+
+    fun checkPostUpdateChangelog(): String? {
+        val lastSeen = prefs.getInt(KEY_LAST_SEEN_VERSION_CODE, 0)
+        val current = BuildConfig.VERSION_CODE
+        if (lastSeen == current) return null
+        prefs.edit().putInt(KEY_LAST_SEEN_VERSION_CODE, current).apply()
+        if (lastSeen in 1 until current) {
+            return BuildConfig.BUILD_CHANGELOG.trim().ifBlank { "تحسينات عامة وإصلاح أخطاء" }
+        }
+        return null
+    }
+
+    private fun parseKeyList(raw: String): List<String> =
+        raw.split('\n', ',', ';', ' ')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+    companion object {
+        private const val PREFS_NAME = "mido_ai_settings"
+        private const val KEY_PROVIDER = "selected_provider"
+        private const val KEY_MODEL = "selected_model"
+        private const val KEY_EFFORT = "reasoning_effort"
+        private const val KEY_AUTO_FALLBACK = "auto_fallback"
+        private const val KEY_OLED_BLACK = "oled_pure_black"
+        private const val KEY_FONT_STYLE = "app_font_style"
+        private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
+        private const val KEY_CUSTOM_FONT_NAME = "custom_font_name"
+        private const val KEY_AUTO_SPEAK = "auto_speak_replies"
+        private const val MAX_CUSTOM_FONT_BYTES = 20L * 1024L * 1024L
+        private const val KEY_AUTO_SEND_VOICE = "auto_send_voice"
+        private const val KEY_SAVE_HISTORY = "save_chat_history"
+        private const val KEY_MEMORY = "custom_memory"
+        private const val KEY_SYSTEM_PROMPT = "system_prompt"
+        private const val KEY_PERSONA = "ai_persona"
+        private const val KEY_USAGE_DATE = "usage_date"
+        private const val KEY_TODAY_REQUESTS = "today_requests"
+        private const val KEY_TOTAL_REQUESTS = "total_requests"
+        private const val DAILY_SOFT_LIMIT = 100
+        private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
+        private const val KEY_SETTINGS_UPDATED_AT = "settings_updated_at"
+        private const val KEY_UPDATE_REPO = "update_repo"
+        private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
+    }
+}
