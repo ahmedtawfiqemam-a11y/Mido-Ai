@@ -135,11 +135,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var ephemeralConversationId: Long? = null
 
     init {
-        _postUpdateChangelog.value = settingsManager.checkPostUpdateChangelog()
-        if (settings.value.autoCheckUpdates) {
-            checkForUpdates(manual = false)
+        runCatching {
+            _postUpdateChangelog.value = settingsManager.checkPostUpdateChangelog()
         }
-        cloudSyncManager.scheduleAutoSync()
+        runCatching {
+            if (settings.value.autoCheckUpdates) {
+                checkForUpdates(manual = false)
+            }
+        }
+        runCatching {
+            cloudSyncManager.scheduleAutoSync()
+        }
     }
 
     private fun currentStrings(): AppStrings = stringsFor(settings.value.language)
