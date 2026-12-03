@@ -1309,7 +1309,7 @@ val EnStrings: AppStrings = object : AppStrings {
         "Flash" to "Flash"
     )
 
-    override val arabicModelNames = emptyMap()
+    override val arabicModelNames: Map<String, String> = emptyMap()
 
 
     override val thinkingInProgress = "Analyzing & thinking..."
