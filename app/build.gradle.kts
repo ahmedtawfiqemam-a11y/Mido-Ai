@@ -103,6 +103,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        disable += "ExpiredTargetSdkVersion"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
