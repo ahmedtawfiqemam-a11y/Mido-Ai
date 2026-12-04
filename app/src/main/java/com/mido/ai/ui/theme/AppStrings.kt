@@ -235,6 +235,38 @@ interface AppStrings {
     val cloudSignOutBtn: String
     val cloudWelcomeToast: (String) -> String
     val cloudSignedOutToast: String
+    val gateTitle: String
+    val gateSubtitle: String
+    val gateFeatureBackupTitle: String
+    val gateFeatureBackupSub: String
+    val gateFeatureRestoreTitle: String
+    val gateFeatureRestoreSub: String
+    val gateFeatureDevicesTitle: String
+    val gateFeatureDevicesSub: String
+    val gateSigningInBtn: String
+    val gateSkipBtn: String
+    val gateFooterNote: String
+    val agyInstallSuccess: String
+    val agyInstallFailed: String
+    val agyHubStartFailed: String
+    val agyLoginSuccess: (String) -> String
+    val agyLoginFailed: String
+    val agySectionTitle: String
+    val agySectionDesc: String
+    val agyStatusNotInstalled: String
+    val agyStatusDownloading: (Int) -> String
+    val agyStatusExtracting: String
+    val agyStatusInstalled: (String) -> String
+    val agyHubOnlineLabel: String
+    val agyHubStartingLabel: String
+    val agyHubStoppedLabel: String
+    val agyInstallBtn: String
+    val agyUpdateBtn: String
+    val agyStartHubBtn: String
+    val agyStopHubBtn: String
+    val agyLinkGoogleBtn: String
+    val agyLogoutBtn: String
+    val agyModelPickerPrompt: String
 
     // Dialogs & Developer Info
     val devTitle: String
@@ -391,7 +423,7 @@ val ArStrings: AppStrings = object : AppStrings {
         "ابحث عن أحدث التقنيات اليوم"
     )
 
-    override val askPlaceholder = "اسأل أي شيء أو الصق صورة..."
+    override val askPlaceholder = "اسأل أي شيء..."
 
     override val menuDesc = "القائمة"
 
@@ -529,14 +561,16 @@ val ArStrings: AppStrings = object : AppStrings {
         "groq" to "جروك السريع",
         "openrouter" to "أوبن راوتر",
         "gemini" to "جوجل جيميناي",
-        "nvidia" to "إنفيديا"
+        "nvidia" to "إنفيديا",
+        "antigravity" to "أنتي جرافيتي (جوجل)"
     )
 
     override val providerSubtitles = mapOf(
         "groq" to "سرعة فائقة واستجابة فورية وتفريغ صوتي دقيق",
         "openrouter" to "تبديل تلقائي بين أقوى النماذج المجانية",
         "gemini" to "تحليل متقدم للصور والملفات وبحث جوجل المباشر",
-        "nvidia" to "نماذج تفكير عميق ومعالجة متقدمة مجاناً"
+        "nvidia" to "نماذج تفكير عميق ومعالجة متقدمة مجاناً",
+        "antigravity" to "ربط حساب جوجل (Gemini Pro) محلياً عبر agy --hub"
     )
 
     override val modelBadges = mapOf(
@@ -562,15 +596,14 @@ val ArStrings: AppStrings = object : AppStrings {
     override val arabicModelNames = mapOf(
         "openai/gpt-oss-120b" to "النموذج الذكي ١٢٠ مليار",
         "groq/compound" to "باحث جروك السريع للويب",
-        "meta-llama/llama-4-scout-17b-16e-instruct" to "لاما ٤ سكاوت للصور",
-        "meta-llama/llama-4-maverick-17b-128e-instruct" to "لاما ٤ مافريك للصور",
-        "qwen/qwen3.8-27b" to "كوين ٣.٨ الذكي",
+        "qwen/qwen3.8-27b" to "كوين ٣.٨ للصور والذكاء",
         "openai/gpt-oss-20b" to "النموذج السريع ٢٠ مليار",
         "llama-3.3-70b-versatile" to "لاما ٣.٣ المتوازن ٧٠ مليار",
         "openrouter/free" to "الموجّه المجاني التلقائي",
         "google/gemma-4-31b-it:free" to "جيما ٤ للصور ٣١ مليار",
+        "google/gemma-4-26b-a4b-it:free" to "جيما ٤ السريع للصور",
+        "nvidia/nemotron-3.5-super-vl:free" to "نيموترون ٣.٥ للصور والتفكير",
         "nvidia/nemotron-3-ultra-550b-a55b:free" to "نيموترون ٣ العملاق للتفكير",
-        "qwen/qwen3.8-27b:free" to "كوين ٣.٨ المتعدد المجاني",
         "gemini-3.8-flash" to "جيميناي ٣.٨ فائق السرعة",
         "gemini-4-hydrogen" to "جيميناي ٤ المتطور",
         "gemini-3.5-flash-lite" to "جيميناي ٣.٥ الخفيف",
@@ -822,6 +855,74 @@ val ArStrings: AppStrings = object : AppStrings {
     override val cloudWelcomeToast: (String) -> String = { name -> "أهلاً بك $name" }
 
     override val cloudSignedOutToast = "تم تسجيل الخروج بنجاح"
+
+    override val gateTitle = "مرحباً بك في Mido AI"
+
+    override val gateSubtitle = "اربط حساب جوجل لحفظ محادثاتك وإعداداتك تلقائياً واسترجاعها مع كل تحديث."
+
+    override val gateFeatureBackupTitle = "مزامنة سحابية فورية"
+
+    override val gateFeatureBackupSub = "احفظ محادثاتك وذاكرتك بأمان في السحابة."
+
+    override val gateFeatureRestoreTitle = "دخول تلقائي بعد التحديث"
+
+    override val gateFeatureRestoreSub = "رجوع فوري لحسابك عند التحديث أو إعادة التثبيت."
+
+    override val gateFeatureDevicesTitle = "ذكاء مجاني وسريع"
+
+    override val gateFeatureDevicesSub = "تجربة متكاملة عبر Groq و OpenRouter و Gemini."
+
+    override val gateSigningInBtn = "جاري تسجيل الدخول..."
+
+    override val gateSkipBtn = "لاحقاً، المتابعة بدون حساب"
+
+    override val gateFooterNote = "يمكنك تسجيل الدخول أو المزامنة في أي وقت من الإعدادات."
+
+    override val agyInstallSuccess = "تم تثبيت محرك Antigravity (agy) بنجاح"
+
+    override val agyInstallFailed = "تعذر تنزيل أو تثبيت Antigravity"
+
+    override val agyHubStartFailed = "تعذر تشغيل خادم Antigravity المحلي"
+
+    override val agyLoginSuccess: (String) -> String = { email ->
+        if (email.isBlank()) "تم ربط حساب Antigravity بنجاح" else "تم ربط Antigravity بالحساب: $email"
+    }
+
+    override val agyLoginFailed = "تعذر ربط حساب جوجل في Antigravity"
+
+    override val agySectionTitle = "محرك Antigravity (حساب جوجل / Gemini Pro)"
+
+    override val agySectionDesc = "ينزّل أداة Google Antigravity CLI الرسمية (~67 MB) ويشغل agy --hub محلياً لربط حسابك واستخدام نماذجه."
+
+    override val agyStatusNotInstalled = "المحرك غير مثبت بعد"
+
+    override val agyStatusDownloading: (Int) -> String = { pct -> "جاري التنزيل... $pct%" }
+
+    override val agyStatusExtracting = "جاري التحقق والاستخراج..."
+
+    override val agyStatusInstalled: (String) -> String = { ver ->
+        if (ver.isBlank()) "مثبت وجاهز" else "مثبت ($ver)"
+    }
+
+    override val agyHubOnlineLabel = "الخادم المحلي متصل (13235)"
+
+    override val agyHubStartingLabel = "جاري تشغيل agy --hub..."
+
+    override val agyHubStoppedLabel = "الخادم المحلي متوقف"
+
+    override val agyInstallBtn = "تنزيل وتثبيت محرك Antigravity (~67 MB)"
+
+    override val agyUpdateBtn = "تحديث محرك agy"
+
+    override val agyStartHubBtn = "تشغيل الخادم"
+
+    override val agyStopHubBtn = "إيقاف الخادم"
+
+    override val agyLinkGoogleBtn = "ربط حساب جوجل (Antigravity / Gemini Pro)"
+
+    override val agyLogoutBtn = "فصل حساب Antigravity"
+
+    override val agyModelPickerPrompt = "افتح الإعدادات ← الحساب لتثبيت محرك Antigravity وربط حساب جوجل."
 
 
     override val devTitle = "معلومات المطور والتواصل"
@@ -1141,7 +1242,7 @@ val EnStrings: AppStrings = object : AppStrings {
         "Search latest updates & news today"
     )
 
-    override val askPlaceholder = "Ask anything or paste an image..."
+    override val askPlaceholder = "Ask anything..."
 
     override val menuDesc = "Menu"
 
@@ -1279,14 +1380,16 @@ val EnStrings: AppStrings = object : AppStrings {
         "groq" to "Groq",
         "openrouter" to "OpenRouter",
         "gemini" to "Google Gemini",
-        "nvidia" to "NVIDIA NIM"
+        "nvidia" to "NVIDIA NIM",
+        "antigravity" to "Antigravity (Google)"
     )
 
     override val providerSubtitles = mapOf(
         "groq" to "Ultra-fast inference + Whisper voice transcription",
         "openrouter" to "Automatic routing across free top models",
         "gemini" to "Multimodal vision, PDF & live Google Search grounding",
-        "nvidia" to "DeepSeek, Llama & Qwen reasoning models for free"
+        "nvidia" to "DeepSeek, Llama & Qwen reasoning models for free",
+        "antigravity" to "Local agy --hub with your Google Gemini Pro account"
     )
 
     override val modelBadges = mapOf(
@@ -1554,6 +1657,74 @@ val EnStrings: AppStrings = object : AppStrings {
     override val cloudWelcomeToast: (String) -> String = { name -> "Welcome, $name" }
 
     override val cloudSignedOutToast = "Signed out successfully"
+
+    override val gateTitle = "Welcome to Mido AI"
+
+    override val gateSubtitle = "Link your Google account to back up chats and settings and restore them automatically across updates."
+
+    override val gateFeatureBackupTitle = "Instant Cloud Sync"
+
+    override val gateFeatureBackupSub = "Keep your conversations and memory safely backed up."
+
+    override val gateFeatureRestoreTitle = "Seamless Update Restore"
+
+    override val gateFeatureRestoreSub = "Reconnect automatically after updates or reinstalls."
+
+    override val gateFeatureDevicesTitle = "Fast & Free Intelligence"
+
+    override val gateFeatureDevicesSub = "Unified access across Groq, OpenRouter, and Gemini."
+
+    override val gateSigningInBtn = "Signing in..."
+
+    override val gateSkipBtn = "Later, continue without account"
+
+    override val gateFooterNote = "You can sign in or sync anytime from Settings."
+
+    override val agyInstallSuccess = "Antigravity CLI (agy) installed successfully"
+
+    override val agyInstallFailed = "Failed to install Antigravity CLI"
+
+    override val agyHubStartFailed = "Failed to start local Antigravity hub"
+
+    override val agyLoginSuccess: (String) -> String = { email ->
+        if (email.isBlank()) "Antigravity linked successfully" else "Antigravity linked: $email"
+    }
+
+    override val agyLoginFailed = "Failed to sign in with Google for Antigravity"
+
+    override val agySectionTitle = "Antigravity Engine (Google / Gemini Pro)"
+
+    override val agySectionDesc = "Downloads Google's official Antigravity CLI (~67 MB) and runs agy --hub locally to connect your Google account."
+
+    override val agyStatusNotInstalled = "Engine not installed yet"
+
+    override val agyStatusDownloading: (Int) -> String = { pct -> "Downloading... $pct%" }
+
+    override val agyStatusExtracting = "Verifying & extracting..."
+
+    override val agyStatusInstalled: (String) -> String = { ver ->
+        if (ver.isBlank()) "Installed & ready" else "Installed ($ver)"
+    }
+
+    override val agyHubOnlineLabel = "Local hub online (13235)"
+
+    override val agyHubStartingLabel = "Starting agy --hub..."
+
+    override val agyHubStoppedLabel = "Local hub stopped"
+
+    override val agyInstallBtn = "Download & Install Antigravity (~67 MB)"
+
+    override val agyUpdateBtn = "Update agy CLI"
+
+    override val agyStartHubBtn = "Start Hub"
+
+    override val agyStopHubBtn = "Stop Hub"
+
+    override val agyLinkGoogleBtn = "Connect Google Account (Antigravity / Pro)"
+
+    override val agyLogoutBtn = "Disconnect Antigravity"
+
+    override val agyModelPickerPrompt = "Open Settings → Account to install Antigravity and link your Google account."
 
 
     override val devTitle = "About Developer"

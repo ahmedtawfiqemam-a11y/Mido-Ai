@@ -165,7 +165,19 @@ class SettingsManager(context: Context) {
 
     private fun loadSettings(): AppSettings {
         val provider = AiProvider.fromId(prefs.getString(KEY_PROVIDER, AiProvider.GROQ.id))
-        val modelId = prefs.getString(KEY_MODEL, provider.defaultModel) ?: provider.defaultModel
+        val rawModelId = prefs.getString(KEY_MODEL, provider.defaultModel) ?: provider.defaultModel
+        val modelId = when (rawModelId) {
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "meta-llama/llama-4-maverick-17b-128e-instruct" -> {
+                prefs.edit().putString(KEY_MODEL, "qwen/qwen3.8-27b").apply()
+                "qwen/qwen3.8-27b"
+            }
+            "qwen/qwen3.8-27b:free" -> {
+                prefs.edit().putString(KEY_MODEL, "openrouter/free").apply()
+                "openrouter/free"
+            }
+            else -> rawModelId
+        }
         val effort = ReasoningEffort.fromValue(prefs.getString(KEY_EFFORT, ReasoningEffort.HIGH.apiValue))
         val language = AppLanguage.fromId(prefs.getString(KEY_LANGUAGE, AppLanguage.ARABIC.id))
         val customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: ""
@@ -525,6 +537,8 @@ class SettingsManager(context: Context) {
             .remove(KEY_PROFILE_AVATAR_PATH)
             .remove(KEY_PROFILE_AVATAR_CLEARED)
             .remove(KEY_MEMORY)
+            .putBoolean(KEY_EXPLICIT_SIGNED_OUT, true)
+            .putBoolean(KEY_SIGN_IN_GATE_DISMISSED, true)
             .apply()
         _settings.value = _settings.value.copy(
             profileFullName = "",
@@ -533,6 +547,18 @@ class SettingsManager(context: Context) {
             profileAvatarCleared = false,
             customMemory = ""
         )
+    }
+
+    fun isExplicitSignedOut(): Boolean = prefs.getBoolean(KEY_EXPLICIT_SIGNED_OUT, false)
+
+    fun setExplicitSignedOut(signedOut: Boolean) {
+        prefs.edit().putBoolean(KEY_EXPLICIT_SIGNED_OUT, signedOut).apply()
+    }
+
+    fun isSignInGateDismissed(): Boolean = prefs.getBoolean(KEY_SIGN_IN_GATE_DISMISSED, false)
+
+    fun setSignInGateDismissed(dismissed: Boolean) {
+        prefs.edit().putBoolean(KEY_SIGN_IN_GATE_DISMISSED, dismissed).apply()
     }
 
     fun setFontStyle(style: AppFontStyle) {
@@ -779,6 +805,7 @@ class SettingsManager(context: Context) {
         AiProvider.OPENROUTER -> BuildConfig.OPENROUTER_API_KEY
         AiProvider.GEMINI -> BuildConfig.GEMINI_API_KEY
         AiProvider.NVIDIA -> BuildConfig.NVIDIA_API_KEY
+        AiProvider.ANTIGRAVITY -> ""
     }
 
     fun hasBuiltInSecret(provider: AiProvider): Boolean =
@@ -791,10 +818,10 @@ class SettingsManager(context: Context) {
     }
 
     fun getTotalActiveProvidersCount(): Int =
-        AiProvider.entries.count { getEffectiveKeys(it).isNotEmpty() }
+        AiProvider.entries.count { it != AiProvider.ANTIGRAVITY && getEffectiveKeys(it).isNotEmpty() }
 
     fun getTotalConfiguredKeysCount(): Int =
-        AiProvider.entries.sumOf { getEffectiveKeys(it).size }
+        AiProvider.entries.filter { it != AiProvider.ANTIGRAVITY }.sumOf { getEffectiveKeys(it).size }
 
     fun setPersona(persona: AiPersona) {
         prefs.edit()
@@ -990,5 +1017,7 @@ class SettingsManager(context: Context) {
         private const val KEY_SETTINGS_UPDATED_AT = "settings_updated_at"
         private const val KEY_UPDATE_REPO = "update_repo"
         private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
+        private const val KEY_EXPLICIT_SIGNED_OUT = "explicit_signed_out"
+        private const val KEY_SIGN_IN_GATE_DISMISSED = "sign_in_gate_dismissed"
     }
 }

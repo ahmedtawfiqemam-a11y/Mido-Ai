@@ -65,6 +65,7 @@ fun ModelPickerSheet(
     onSelectReasoning: (ReasoningEffort) -> Unit,
     onToggleAutoFallback: (Boolean) -> Unit,
     onRefreshModels: (AiProvider) -> Unit,
+    onOpenAgySetup: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -252,6 +253,31 @@ fun ModelPickerSheet(
                             uncheckedThumbColor = MidoColors.TextSecondary,
                             uncheckedTrackColor = MidoColors.CapsuleSurface
                         )
+                    )
+                }
+            }
+
+            if (viewingProvider == AiProvider.ANTIGRAVITY && !hasKeyForProvider(AiProvider.ANTIGRAVITY)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(16.dp),
+                            tintColor = MidoColors.SurfaceCard,
+                            accentColor = MidoColors.PurpleAccent,
+                            selected = true
+                        )
+                        .liquidGlassClickable(RoundedCornerShape(16.dp)) {
+                            onDismiss()
+                            onOpenAgySetup()
+                        }
+                        .padding(horizontal = 13.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = strings.agyModelPickerPrompt,
+                        color = MidoColors.TextPrimary,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp
                     )
                 }
             }

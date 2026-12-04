@@ -6,6 +6,9 @@
 -keep class org.fontbox.** { *; }
 -dontwarn okhttp3.**
 -dontwarn okio.**
+-dontwarn com.squareup.wire.**
+-keep class com.squareup.wire.** { *; }
+-keep class exa.language_server_pb.** { *; }
 -dontwarn java.awt.**
 -dontwarn javax.imageio.**
 -dontwarn org.w3c.dom.**

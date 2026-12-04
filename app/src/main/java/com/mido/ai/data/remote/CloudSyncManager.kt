@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class CloudUserProfile(
     val uid: String,
@@ -73,6 +74,7 @@ class CloudSyncManager(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
+    private val silentRestoreAttempted = AtomicBoolean(false)
 
     val isCloudConfigured: Boolean = FirebaseApp.getApps(appContext).isNotEmpty()
 
@@ -91,6 +93,21 @@ class CloudSyncManager(
     )
     val syncState: StateFlow<CloudSyncState> = _syncState.asStateFlow()
 
+    private val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+        val profile = firebaseAuth.currentUser?.toProfile()
+        _currentUser.value = profile
+        _syncState.value = when {
+            !isCloudConfigured -> CloudSyncState.NotConfigured
+            profile == null -> CloudSyncState.SignedOut
+            _syncState.value is CloudSyncState.SignedOut -> CloudSyncState.Idle
+            else -> _syncState.value
+        }
+    }
+
+    init {
+        auth?.addAuthStateListener(authStateListener)
+    }
+
     fun resolveWebClientId(): String {
         if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
             return BuildConfig.GOOGLE_WEB_CLIENT_ID
@@ -101,6 +118,78 @@ class CloudSyncManager(
             appContext.packageName
         )
         return if (resId != 0) appContext.getString(resId).trim() else ""
+    }
+
+    private suspend fun requestGoogleId(
+        activityContext: Context,
+        webClientId: String,
+        filterAuthorized: Boolean
+    ): GetCredentialResponse {
+        val credentialManager = CredentialManager.create(activityContext)
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setServerClientId(webClientId)
+            .setFilterByAuthorizedAccounts(filterAuthorized)
+            .setAutoSelectEnabled(filterAuthorized)
+            .build()
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+        return credentialManager.getCredential(request = request, context = activityContext)
+    }
+
+    private suspend fun authenticateWithGoogleResponse(
+        firebaseAuth: FirebaseAuth,
+        response: GetCredentialResponse
+    ): CloudUserProfile {
+        val credential = response.credential
+        if (credential !is CustomCredential ||
+            credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+        ) {
+            error("نوع اعتماد جوجل غير مدعوم على هذا الجهاز")
+        }
+
+        val googleToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+        val authResult = firebaseAuth.signInWithCredential(
+            GoogleAuthProvider.getCredential(googleToken, null)
+        ).await()
+        val user = authResult.user ?: error("تعذر إتمام تسجيل الدخول بجوجل")
+        val profile = user.toProfile()
+        settingsManager.setExplicitSignedOut(false)
+        settingsManager.setSignInGateDismissed(true)
+        _currentUser.value = profile
+        _syncState.value = CloudSyncState.Idle
+        syncNow()
+        return profile
+    }
+
+    private tailrec fun Context.findActivity(): android.app.Activity? = when (this) {
+        is android.app.Activity -> this
+        is android.content.ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
+
+    /**
+     * Silently restores a previously authorized Google session on app launch (even after reinstall),
+     * skipping cleanly if the user explicitly signed out or no authorized credential exists.
+     */
+    suspend fun trySilentGoogleSignIn(activityContext: Context) {
+        val firebaseAuth = auth ?: return
+        if (!isCloudConfigured || firebaseAuth.currentUser != null) return
+        if (settingsManager.isExplicitSignedOut()) return
+        val hostActivity = activityContext.findActivity() ?: return
+        if (!silentRestoreAttempted.compareAndSet(false, true)) return
+
+        val webClientId = resolveWebClientId()
+        if (webClientId.isBlank()) return
+
+        runCatching {
+            val response = requestGoogleId(
+                activityContext = hostActivity,
+                webClientId = webClientId,
+                filterAuthorized = true
+            )
+            authenticateWithGoogleResponse(firebaseAuth, response)
+        }
     }
 
     suspend fun signInWithGoogle(activityContext: Context): Result<CloudUserProfile> {
@@ -114,48 +203,18 @@ class CloudSyncManager(
             )
         }
 
-        val credentialManager = CredentialManager.create(activityContext)
-
-        suspend fun requestGoogleId(filterAuthorized: Boolean): GetCredentialResponse {
-            val googleIdOption = GetGoogleIdOption.Builder()
-                .setServerClientId(webClientId)
-                .setFilterByAuthorizedAccounts(filterAuthorized)
-                .setAutoSelectEnabled(filterAuthorized)
-                .build()
-            val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleIdOption)
-                .build()
-            return credentialManager.getCredential(request = request, context = activityContext)
-        }
-
+        val hostActivity = activityContext.findActivity() ?: activityContext
         return runCatching {
             val response = try {
-                requestGoogleId(filterAuthorized = true)
+                requestGoogleId(hostActivity, webClientId, filterAuthorized = true)
             } catch (e: GetCredentialException) {
                 if (e is NoCredentialException) {
-                    requestGoogleId(filterAuthorized = false)
+                    requestGoogleId(hostActivity, webClientId, filterAuthorized = false)
                 } else {
                     throw e
                 }
             }
-
-            val credential = response.credential
-            if (credential !is CustomCredential ||
-                credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-            ) {
-                error("نوع اعتماد جوجل غير مدعوم على هذا الجهاز")
-            }
-
-            val googleToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-            val authResult = firebaseAuth.signInWithCredential(
-                GoogleAuthProvider.getCredential(googleToken, null)
-            ).await()
-            val user = authResult.user ?: error("تعذر إتمام تسجيل الدخول بجوجل")
-            val profile = user.toProfile()
-            _currentUser.value = profile
-            _syncState.value = CloudSyncState.Idle
-            syncNow()
-            profile
+            authenticateWithGoogleResponse(firebaseAuth, response)
         }.recoverCatching { err ->
             if (err is GetCredentialCancellationException) {
                 throw IllegalStateException("تم إلغاء تسجيل الدخول", err)
@@ -176,6 +235,8 @@ class CloudSyncManager(
             val res = firebaseAuth.signInWithEmailAndPassword(cleanEmail, password).await()
             val user = res.user ?: error("فشل تسجيل الدخول")
             val profile = user.toProfile()
+            settingsManager.setExplicitSignedOut(false)
+            settingsManager.setSignInGateDismissed(true)
             _currentUser.value = profile
             _syncState.value = CloudSyncState.Idle
             syncNow()
@@ -202,6 +263,8 @@ class CloudSyncManager(
                 user.updateProfile(updates).await()
             }
             val profile = user.toProfile()
+            settingsManager.setExplicitSignedOut(false)
+            settingsManager.setSignInGateDismissed(true)
             _currentUser.value = profile
             _syncState.value = CloudSyncState.Idle
             syncNow()
@@ -210,6 +273,8 @@ class CloudSyncManager(
     }
 
     suspend fun signOut() {
+        settingsManager.setExplicitSignedOut(true)
+        settingsManager.setSignInGateDismissed(true)
         auth?.signOut()
         runCatching {
             CredentialManager.create(appContext).clearCredentialState(ClearCredentialStateRequest())

@@ -45,6 +45,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -75,6 +76,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil3.compose.AsyncImage
 import com.mido.ai.BuildConfig
+import com.mido.ai.data.agy.AgyAuthProfile
+import com.mido.ai.data.agy.AgyHubStatus
+import com.mido.ai.data.agy.AgyInstallState
 import com.mido.ai.data.local.AiAgentMode
 import com.mido.ai.data.local.AiPersona
 import com.mido.ai.data.local.AppFontStyle
@@ -166,6 +170,16 @@ fun SettingsScreen(
     onResetUpdateNotice: () -> Unit,
     onTestProvider: suspend (AiProvider) -> Result<String>,
     onClearAllHistory: () -> Unit,
+    agyInstallState: AgyInstallState = AgyInstallState.NotInstalled,
+    agyHubStatus: AgyHubStatus = AgyHubStatus.STOPPED,
+    agyAuthProfile: AgyAuthProfile = AgyAuthProfile(),
+    isAgyAuthBusy: Boolean = false,
+    agyActionMessage: String? = null,
+    onInstallAgy: () -> Unit = {},
+    onStartAgyHub: () -> Unit = {},
+    onStopAgyHub: () -> Unit = {},
+    onLoginAgyGoogle: () -> Unit = {},
+    onLogoutAgy: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -393,7 +407,17 @@ fun SettingsScreen(
                             cloudSyncManager.signOut()
                             Toast.makeText(context, strings.cloudSignedOutToast, Toast.LENGTH_SHORT).show()
                         }
-                    }
+                    },
+                    agyInstallState = agyInstallState,
+                    agyHubStatus = agyHubStatus,
+                    agyAuthProfile = agyAuthProfile,
+                    isAgyAuthBusy = isAgyAuthBusy,
+                    agyActionMessage = agyActionMessage,
+                    onInstallAgy = onInstallAgy,
+                    onStartAgyHub = onStartAgyHub,
+                    onStopAgyHub = onStopAgyHub,
+                    onLoginAgyGoogle = onLoginAgyGoogle,
+                    onLogoutAgy = onLogoutAgy
                 )
 
                 SettingsPage.CUSTOMIZE -> CustomizeContent(
@@ -492,8 +516,9 @@ fun SettingsScreen(
                 }
 
                 SettingsPage.PROVIDERS -> {
+                    val keyProviders = AiProvider.entries.filter { it != AiProvider.ANTIGRAVITY }
                     GroupedGlassCard {
-                        AiProvider.entries.forEachIndexed { index, provider ->
+                        keyProviders.forEachIndexed { index, provider ->
                             val effectiveCount = settingsManager.getEffectiveKeys(provider).size
                             val hasSecret = settingsManager.hasBuiltInSecret(provider)
                             val statusLabel = when {
@@ -509,7 +534,7 @@ fun SettingsScreen(
                                 isRtl = isRtl,
                                 onClick = { editingProvider = provider }
                             )
-                            if (index < AiProvider.entries.lastIndex) CardDivider()
+                            if (index < keyProviders.lastIndex) CardDivider()
                         }
                     }
                 }
@@ -1779,7 +1804,17 @@ private fun AccountSyncContent(
     onGoogleSignIn: () -> Unit,
     onOpenEmailAuth: () -> Unit,
     onSyncNow: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    agyInstallState: AgyInstallState,
+    agyHubStatus: AgyHubStatus,
+    agyAuthProfile: AgyAuthProfile,
+    isAgyAuthBusy: Boolean,
+    agyActionMessage: String?,
+    onInstallAgy: () -> Unit,
+    onStartAgyHub: () -> Unit,
+    onStopAgyHub: () -> Unit,
+    onLoginAgyGoogle: () -> Unit,
+    onLogoutAgy: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val isSyncing = cloudSyncState is CloudSyncState.Syncing
@@ -1937,6 +1972,207 @@ private fun AccountSyncContent(
                 isRtl = isRtl,
                 onClick = onSignOut
             )
+        }
+    }
+
+    // Antigravity Engine (agy --hub + Google OAuth)
+    GroupedGlassCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = strings.agySectionTitle,
+                color = MidoColors.TextPrimary,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = strings.agySectionDesc,
+                color = MidoColors.TextSecondary,
+                fontSize = 12.5.sp,
+                lineHeight = 19.sp
+            )
+
+            val installStatusText = when (agyInstallState) {
+                is AgyInstallState.NotInstalled -> strings.agyStatusNotInstalled
+                is AgyInstallState.Downloading -> strings.agyStatusDownloading(agyInstallState.progressPct)
+                is AgyInstallState.Extracting -> strings.agyStatusExtracting
+                is AgyInstallState.Installed -> strings.agyStatusInstalled(agyInstallState.version)
+                is AgyInstallState.Error -> agyInstallState.message
+            }
+            val installStatusColor = when (agyInstallState) {
+                is AgyInstallState.Installed -> MidoColors.SuccessGreen
+                is AgyInstallState.Error -> MidoColors.ErrorRed
+                is AgyInstallState.Downloading, is AgyInstallState.Extracting -> MidoColors.PurpleAccent
+                else -> MidoColors.TextSecondary
+            }
+
+            Text(
+                text = installStatusText,
+                color = installStatusColor,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            if (agyInstallState is AgyInstallState.Downloading) {
+                LinearProgressIndicator(
+                    progress = { (agyInstallState.progressPct / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape),
+                    color = MidoColors.PurpleAccent,
+                    trackColor = MidoColors.CapsuleSurface
+                )
+            } else if (agyInstallState is AgyInstallState.Extracting) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(CircleShape),
+                    color = MidoColors.PurpleAccent,
+                    trackColor = MidoColors.CapsuleSurface
+                )
+            }
+
+            if (agyInstallState is AgyInstallState.Installed) {
+                val hubText = when (agyHubStatus) {
+                    AgyHubStatus.ONLINE -> strings.agyHubOnlineLabel
+                    AgyHubStatus.STARTING -> strings.agyHubStartingLabel
+                    AgyHubStatus.STOPPED, AgyHubStatus.ERROR -> strings.agyHubStoppedLabel
+                }
+                val hubColor = when (agyHubStatus) {
+                    AgyHubStatus.ONLINE -> MidoColors.SuccessGreen
+                    AgyHubStatus.STARTING -> MidoColors.PurpleAccent
+                    AgyHubStatus.ERROR -> MidoColors.ErrorRed
+                    AgyHubStatus.STOPPED -> MidoColors.TextSecondary
+                }
+                Text(
+                    text = hubText,
+                    color = hubColor,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            if (agyAuthProfile.isLoggedIn) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(14.dp),
+                            tintColor = MidoColors.SurfaceCard,
+                            accentColor = MidoColors.SuccessGreen,
+                            selected = true
+                        )
+                        .padding(12.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = agyAuthProfile.fullName.ifBlank { agyAuthProfile.email.ifBlank { "Google Account" } },
+                            color = MidoColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (agyAuthProfile.email.isNotBlank()) {
+                            Text(
+                                text = agyAuthProfile.email,
+                                color = MidoColors.TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                        if (agyAuthProfile.planName.isNotBlank()) {
+                            Text(
+                                text = agyAuthProfile.planName,
+                                color = MidoColors.SuccessGreen,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!agyActionMessage.isNullOrBlank()) {
+                Text(
+                    text = agyActionMessage,
+                    color = MidoColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+            }
+
+            val isInstallingNow = agyInstallState is AgyInstallState.Downloading || agyInstallState is AgyInstallState.Extracting
+
+            if (agyInstallState !is AgyInstallState.Installed) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                        .liquidGlassClickable(CircleShape, enabled = !isInstallingNow, onClick = onInstallAgy),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(strings.agyInstallBtn, color = MidoColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .liquidGlassSurface(CircleShape, tintColor = MidoColors.PurpleAccent, selected = true)
+                        .liquidGlassClickable(CircleShape, enabled = !isAgyAuthBusy && !isInstallingNow) {
+                            if (agyAuthProfile.isLoggedIn) onLogoutAgy() else onLoginAgyGoogle()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isAgyAuthBusy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MidoColors.TextPrimary)
+                    } else {
+                        Text(
+                            text = if (agyAuthProfile.isLoggedIn) strings.agyLogoutBtn else strings.agyLinkGoogleBtn,
+                            color = MidoColors.TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface)
+                            .liquidGlassClickable(CircleShape, enabled = agyHubStatus != AgyHubStatus.STARTING) {
+                                if (agyHubStatus == AgyHubStatus.ONLINE) onStopAgyHub() else onStartAgyHub()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (agyHubStatus == AgyHubStatus.ONLINE) strings.agyStopHubBtn else strings.agyStartHubBtn,
+                            color = MidoColors.TextPrimary,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .liquidGlassSurface(CircleShape, tintColor = MidoColors.CapsuleSurface)
+                            .liquidGlassClickable(CircleShape, enabled = !isInstallingNow, onClick = onInstallAgy),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(strings.agyUpdateBtn, color = MidoColors.TextPrimary, fontSize = 13.sp)
+                    }
+                }
+            }
         }
     }
 }

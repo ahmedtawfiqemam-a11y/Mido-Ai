@@ -56,9 +56,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val settingsManager = app.settingsManager
     val cloudSyncManager = app.cloudSyncManager
     private val aiClient = app.aiClient
+    val agyInstaller = app.agyInstaller
+    val agyHubManager = app.agyHubManager
+    val agyGrpcClient = app.agyGrpcClient
 
     val cloudUser: StateFlow<CloudUserProfile?> = cloudSyncManager.currentUser
     val cloudSyncState: StateFlow<CloudSyncState> = cloudSyncManager.syncState
+    val agyInstallState: StateFlow<com.mido.ai.data.agy.AgyInstallState> = agyInstaller.state
+    val agyHubStatus: StateFlow<com.mido.ai.data.agy.AgyHubStatus> = agyHubManager.status
+    val agyAuthProfile: StateFlow<com.mido.ai.data.agy.AgyAuthProfile> = agyGrpcClient.authProfile
+    val agyHubLogs: StateFlow<List<String>> = agyHubManager.recentLogs
+
+    private val _agyActionMessage = MutableStateFlow<String?>(null)
+    val agyActionMessage: StateFlow<String?> = _agyActionMessage.asStateFlow()
+
+    private val _isAgyAuthBusy = MutableStateFlow(false)
+    val isAgyAuthBusy: StateFlow<Boolean> = _isAgyAuthBusy.asStateFlow()
 
     val audioRecorder = AudioRecorderHelper(application)
     val ttsManager = TtsManager(application)
@@ -117,6 +130,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _postUpdateChangelog = MutableStateFlow<String?>(null)
     val postUpdateChangelog: StateFlow<String?> = _postUpdateChangelog.asStateFlow()
 
+    private val _showGoogleSignInGate = MutableStateFlow(false)
+    val showGoogleSignInGate: StateFlow<Boolean> = _showGoogleSignInGate.asStateFlow()
+
+    private val _isGoogleGateLoading = MutableStateFlow(false)
+    val isGoogleGateLoading: StateFlow<Boolean> = _isGoogleGateLoading.asStateFlow()
+
+    private val _googleGateError = MutableStateFlow<String?>(null)
+    val googleGateError: StateFlow<String?> = _googleGateError.asStateFlow()
+
     /** Emits `false` for soft streaming micro-ticks and `true` for completion confirm haptic. */
     private val _streamingHapticEvent = MutableSharedFlow<Boolean>(extraBufferCapacity = 8)
     val streamingHapticEvent: SharedFlow<Boolean> = _streamingHapticEvent.asSharedFlow()
@@ -145,6 +167,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         runCatching {
             cloudSyncManager.scheduleAutoSync()
+        }
+        viewModelScope.launch {
+            runCatching {
+                val installed = agyInstaller.refreshInstalledState()
+                if (installed is com.mido.ai.data.agy.AgyInstallState.Installed) {
+                    agyGrpcClient.refreshAuthStatus()
+                }
+            }
         }
     }
 
@@ -254,6 +284,45 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearStatusBanner() {
         _statusBanner.value = null
+    }
+
+    fun trySilentGoogleRestoreIfNeeded(activityContext: android.content.Context) {
+        viewModelScope.launch {
+            runCatching {
+                cloudSyncManager.trySilentGoogleSignIn(activityContext)
+            }
+            val shouldShowGate = cloudSyncManager.isCloudConfigured &&
+                cloudSyncManager.currentUser.value == null &&
+                !settingsManager.isExplicitSignedOut() &&
+                !settingsManager.isSignInGateDismissed()
+            _showGoogleSignInGate.value = shouldShowGate
+        }
+    }
+
+    fun signInWithGoogleFromGate(activityContext: android.content.Context) {
+        if (_isGoogleGateLoading.value) return
+        viewModelScope.launch {
+            _isGoogleGateLoading.value = true
+            _googleGateError.value = null
+            val res = cloudSyncManager.signInWithGoogle(activityContext)
+            _isGoogleGateLoading.value = false
+            res.onSuccess { user ->
+                settingsManager.setSignInGateDismissed(true)
+                _showGoogleSignInGate.value = false
+                val displayName = user.displayName.ifBlank { user.email }
+                if (displayName.isNotBlank()) {
+                    _statusBanner.value = currentStrings().cloudWelcomeToast(displayName)
+                }
+            }.onFailure { err ->
+                _googleGateError.value = err.localizedMessage ?: currentStrings().emailAuthGenericError
+            }
+        }
+    }
+
+    fun dismissGoogleSignInGate() {
+        settingsManager.setSignInGateDismissed(true)
+        _googleGateError.value = null
+        _showGoogleSignInGate.value = false
     }
 
     fun setLanguage(language: AppLanguage) {
@@ -609,7 +678,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     prefixReleased = activeBundle != null || !currentSettings.autoDeepSearch
                     var foundSearchTrigger: String? = null
 
-                    aiClient.streamChatWithFallback(history, currentSettings, activeBundle).collect { event ->
+                    val eventStream = if (currentSettings.selectedProvider == AiProvider.ANTIGRAVITY) {
+                        agyGrpcClient.streamChat(history, currentSettings, activeBundle)
+                    } else {
+                        aiClient.streamChatWithFallback(history, currentSettings, activeBundle)
+                    }
+                    eventStream.collect { event ->
                         when (event) {
                             is StreamEvent.ProviderSelected -> {
                                 val modelInfo = getModelsFor(event.provider).firstOrNull { it.id == event.modelId }
@@ -812,6 +886,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopGeneration() {
         aiClient.cancelActiveRequest()
+        agyGrpcClient.cancelActiveRequest()
         streamJob?.cancel()
         streamJob = null
         _isSearchingWeb.value = false
@@ -833,13 +908,99 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val s = currentStrings()
         viewModelScope.launch {
             _isRefreshingModels.value = true
-            val res = aiClient.fetchLiveModels(provider)
+            val res = if (provider == AiProvider.ANTIGRAVITY) {
+                agyGrpcClient.fetchAvailableModels(forceRefresh = true).onSuccess { list ->
+                    if (list.isNotEmpty()) {
+                        settingsManager.saveLiveModels(AiProvider.ANTIGRAVITY, list)
+                    }
+                }
+            } else {
+                aiClient.fetchLiveModels(provider)
+            }
             _isRefreshingModels.value = false
             res.onSuccess { list ->
                 _statusBanner.value = s.bannerModelsRefreshed(list.size, provider.localizedName(s))
             }.onFailure { err ->
                 _statusBanner.value = err.localizedMessage ?: s.bannerModelsRefreshFailed
             }
+        }
+    }
+
+    fun installOrUpdateAntigravity() {
+        viewModelScope.launch {
+            _agyActionMessage.value = null
+            val res = agyInstaller.installOrUpdate()
+            res.onSuccess {
+                _agyActionMessage.value = currentStrings().agyInstallSuccess
+                startAgyHubAndSyncModels()
+            }.onFailure { err ->
+                _agyActionMessage.value = err.localizedMessage ?: currentStrings().agyInstallFailed
+            }
+        }
+    }
+
+    fun startAgyHubAndSyncModels() {
+        viewModelScope.launch {
+            _agyActionMessage.value = null
+            val res = agyHubManager.ensureOnline()
+            res.onSuccess {
+                agyGrpcClient.refreshAuthStatus().onSuccess { auth ->
+                    if (auth.isLoggedIn) {
+                        agyGrpcClient.fetchAvailableModels(forceRefresh = true).onSuccess { models ->
+                            if (models.isNotEmpty()) {
+                                settingsManager.saveLiveModels(AiProvider.ANTIGRAVITY, models)
+                            }
+                        }
+                    }
+                }
+            }.onFailure { err ->
+                _agyActionMessage.value = err.localizedMessage ?: currentStrings().agyHubStartFailed
+            }
+        }
+    }
+
+    fun stopAgyHub() {
+        viewModelScope.launch {
+            agyHubManager.stop()
+        }
+    }
+
+    fun loginAntigravityWithGoogle(context: android.content.Context) {
+        if (_isAgyAuthBusy.value) return
+        viewModelScope.launch {
+            _isAgyAuthBusy.value = true
+            _agyActionMessage.value = null
+            if (!agyInstaller.isInstalled()) {
+                val inst = agyInstaller.installOrUpdate()
+                if (inst.isFailure) {
+                    _isAgyAuthBusy.value = false
+                    _agyActionMessage.value = inst.exceptionOrNull()?.localizedMessage ?: currentStrings().agyInstallFailed
+                    return@launch
+                }
+            }
+            val res = agyGrpcClient.loginWithGoogle(context)
+            _isAgyAuthBusy.value = false
+            res.onSuccess { auth ->
+                _agyActionMessage.value = currentStrings().agyLoginSuccess(auth.email.ifBlank { auth.fullName })
+                agyGrpcClient.fetchAvailableModels(forceRefresh = true).onSuccess { models ->
+                    if (models.isNotEmpty()) {
+                        settingsManager.saveLiveModels(AiProvider.ANTIGRAVITY, models)
+                        val firstId = models.firstOrNull { !it.id.equals("MODEL_UNSPECIFIED", true) }?.id ?: models.first().id
+                        settingsManager.selectModel(AiProvider.ANTIGRAVITY, firstId)
+                    }
+                }
+            }.onFailure { err ->
+                _agyActionMessage.value = err.localizedMessage ?: currentStrings().agyLoginFailed
+            }
+        }
+    }
+
+    fun logoutAntigravity() {
+        viewModelScope.launch {
+            _isAgyAuthBusy.value = true
+            agyGrpcClient.logout()
+            _isAgyAuthBusy.value = false
+            _agyActionMessage.value = currentStrings().cloudSignedOutToast
         }
     }
 

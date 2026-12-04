@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.wire)
 }
 
 if (file("google-services.json").exists()) {
@@ -59,7 +60,7 @@ android {
     defaultConfig {
         applicationId = "com.mido.ai"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 28
         versionCode = dynamicVersionCode
         versionName = dynamicVersionName
 
@@ -159,6 +160,18 @@ dependencies {
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
     implementation(libs.pdfbox.android)
+    implementation(libs.wire.runtime)
+    implementation(libs.wire.grpc.client)
 
     debugImplementation(libs.androidx.ui.tooling)
+}
+
+wire {
+    sourcePath {
+        srcDir("src/main/proto")
+    }
+    kotlin {
+        rpcRole = "client"
+        rpcCallStyle = "suspending"
+    }
 }

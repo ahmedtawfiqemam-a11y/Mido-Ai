@@ -93,48 +93,56 @@ fun TopCapsuleBar(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Model Selector Liquid Glass Capsule
+            // Model Selector Liquid Glass Capsule (weighted so narrow screens never squeeze the right capsule)
             Box(
                 modifier = Modifier
-                    .height(44.dp)
-                    .widthIn(max = 225.dp)
-                    .liquidGlassSurface(RoundedCornerShape(22.dp))
-                    .liquidGlassClickable(RoundedCornerShape(22.dp), onClick = onModelClick)
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                contentAlignment = Alignment.CenterStart
             ) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (isStreaming) {
-                        Box(
+                CompositionLocalProvider(LocalLayoutDirection provides appLayoutDir) {
+                    Box(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .widthIn(max = 225.dp)
+                            .liquidGlassSurface(RoundedCornerShape(22.dp))
+                            .liquidGlassClickable(RoundedCornerShape(22.dp), onClick = onModelClick)
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(MidoColors.PurpleAccent)
-                        )
+                                .align(Alignment.Center)
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (isStreaming) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(MidoColors.PurpleAccent)
+                                )
+                            }
+                            Text(
+                                text = modelLabel,
+                                color = MidoColors.TextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = reasoningLabel,
+                                color = MidoColors.TextSecondary,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
-                    Text(
-                        text = modelLabel,
-                        color = MidoColors.TextPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Text(
-                        text = reasoningLabel,
-                        color = MidoColors.TextSecondary,
-                        fontSize = 12.5.sp,
-                        maxLines = 1
-                    )
                 }
             }
-
-            Spacer(modifier = Modifier.weight(1f))
 
             // Right: Combined New Chat + More Liquid Glass Capsule & Custom Rounded Liquid Glass Popover
             Box {

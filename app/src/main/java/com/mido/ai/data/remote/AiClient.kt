@@ -586,6 +586,9 @@ class AiClient(private val settingsManager: SettingsManager) {
     }
 
     suspend fun fetchLiveModels(provider: AiProvider): Result<List<AiModelInfo>> = withContext(Dispatchers.IO) {
+        if (provider == AiProvider.ANTIGRAVITY) {
+            return@withContext Result.failure(IllegalStateException("Use Antigravity gRPC client to refresh models"))
+        }
         val keys = settingsManager.getEffectiveKeys(provider)
         val key = keys.firstOrNull()
             ?: return@withContext Result.failure(IllegalStateException("API key required for ${provider.displayName}"))
@@ -690,6 +693,8 @@ class AiClient(private val settingsManager: SettingsManager) {
                                 )
                             )
                         }
+
+                        AiProvider.ANTIGRAVITY -> Unit
                     }
                 }
 
@@ -801,7 +806,7 @@ class AiClient(private val settingsManager: SettingsManager) {
             401 -> "Invalid API Key (401)"
             402 -> "Quota exhausted (402)"
             403 -> "Access forbidden (403)"
-            404 -> "Model not found (404)"
+            404 -> if (parsedMsg.isNotBlank()) "Model not found (404): ${parsedMsg.take(120)}" else "Model not found (404)"
             429 -> "Rate limit reached (429)"
             else -> if (parsedMsg.isNotBlank()) "HTTP $code: ${parsedMsg.take(120)}" else "HTTP $code"
         }

@@ -18,7 +18,7 @@ enum class AiProvider(
         displayNameAr = "جروك السريع",
         baseUrl = "https://api.groq.com/openai/v1",
         defaultModel = "openai/gpt-oss-120b",
-        visionModel = "meta-llama/llama-4-scout-17b-16e-instruct",
+        visionModel = "qwen/qwen3.8-27b",
         subtitleAr = "سرعة فائقة + دعم الصوت الذكي + نماذج متعددة"
     ),
     OPENROUTER(
@@ -27,7 +27,7 @@ enum class AiProvider(
         displayNameAr = "أوبن راوتر",
         baseUrl = "https://openrouter.ai/api/v1",
         defaultModel = "openrouter/free",
-        visionModel = "google/gemma-4-31b-it:free",
+        visionModel = "openrouter/free",
         subtitleAr = "راوتر مجاني يبدل تلقائيا بين أفضل الموديلات المجانية"
     ),
     GEMINI(
@@ -47,6 +47,15 @@ enum class AiProvider(
         defaultModel = "meta/llama-3.3-70b-instruct",
         visionModel = "meta/llama-3.2-90b-vision-instruct",
         subtitleAr = "نماذج ديب سيك ولاما وكوين مجانية بدون انتهاء"
+    ),
+    ANTIGRAVITY(
+        id = "antigravity",
+        displayName = "Antigravity (Google)",
+        displayNameAr = "أنتي جرافيتي (جوجل)",
+        baseUrl = "http://127.0.0.1:13235",
+        defaultModel = "MODEL_UNSPECIFIED",
+        visionModel = "MODEL_UNSPECIFIED",
+        subtitleAr = "ربط حساب جوجل (Gemini Pro / Antigravity) محلياً عبر agy"
     );
 
     fun localizedName(strings: AppStrings): String =
@@ -108,20 +117,12 @@ object DefaultModelCatalog {
                 badge = "بحث ويب"
             ),
             AiModelInfo(
-                id = "meta-llama/llama-4-scout-17b-16e-instruct",
-                label = "Llama 4 Scout (Vision)",
+                id = "qwen/qwen3.8-27b",
+                label = "Qwen 3.8 27B (Vision)",
                 provider = AiProvider.GROQ,
                 supportsVision = true,
-                supportsReasoningEffort = false,
+                supportsReasoningEffort = true,
                 badge = "صور + ذكاء"
-            ),
-            AiModelInfo(
-                id = "meta-llama/llama-4-maverick-17b-128e-instruct",
-                label = "Llama 4 Maverick (Vision)",
-                provider = AiProvider.GROQ,
-                supportsVision = true,
-                supportsReasoningEffort = false,
-                badge = "صور"
             ),
             AiModelInfo(
                 id = "openai/gpt-oss-20b",
@@ -159,20 +160,28 @@ object DefaultModelCatalog {
                 badge = "صور"
             ),
             AiModelInfo(
+                id = "google/gemma-4-26b-a4b-it:free",
+                label = "Gemma 4 26B (:free)",
+                provider = AiProvider.OPENROUTER,
+                supportsVision = true,
+                supportsReasoningEffort = false,
+                badge = "صور سريع"
+            ),
+            AiModelInfo(
+                id = "nvidia/nemotron-3.5-super-vl:free",
+                label = "Nemotron 3.5 Super VL (:free)",
+                provider = AiProvider.OPENROUTER,
+                supportsVision = true,
+                supportsReasoningEffort = true,
+                badge = "صور + تفكير"
+            ),
+            AiModelInfo(
                 id = "nvidia/nemotron-3-ultra-550b-a55b:free",
                 label = "Nemotron 3 Ultra (:free)",
                 provider = AiProvider.OPENROUTER,
                 supportsVision = false,
                 supportsReasoningEffort = true,
                 badge = "ضخم"
-            ),
-            AiModelInfo(
-                id = "qwen/qwen3.8-27b:free",
-                label = "Qwen 3.8 27B (:free)",
-                provider = AiProvider.OPENROUTER,
-                supportsVision = true,
-                supportsReasoningEffort = true,
-                badge = "متعدد"
             )
         )
 
@@ -229,6 +238,33 @@ object DefaultModelCatalog {
                 badge = "صور"
             )
         )
+
+        AiProvider.ANTIGRAVITY -> listOf(
+            AiModelInfo(
+                id = "MODEL_UNSPECIFIED",
+                label = "Antigravity Auto (Google)",
+                provider = AiProvider.ANTIGRAVITY,
+                supportsVision = true,
+                supportsReasoningEffort = true,
+                badge = "تلقائي"
+            ),
+            AiModelInfo(
+                id = "MODEL_GOOGLE_GEMINI_2_5_PRO",
+                label = "Gemini 2.5 Pro",
+                provider = AiProvider.ANTIGRAVITY,
+                supportsVision = true,
+                supportsReasoningEffort = true,
+                badge = "Pro"
+            ),
+            AiModelInfo(
+                id = "MODEL_GOOGLE_GEMINI_2_5_FLASH",
+                label = "Gemini 2.5 Flash",
+                provider = AiProvider.ANTIGRAVITY,
+                supportsVision = true,
+                supportsReasoningEffort = false,
+                badge = "Flash"
+            )
+        )
     }
 
     fun findModel(provider: AiProvider, modelId: String): AiModelInfo {
@@ -246,11 +282,11 @@ object DefaultModelCatalog {
     fun guessSupportsVision(provider: AiProvider, modelId: String): Boolean {
         val lower = modelId.lowercase()
         return provider == AiProvider.GEMINI ||
+            provider == AiProvider.ANTIGRAVITY ||
             lower.contains("vision") ||
             lower.contains("vl") ||
-            lower.contains("llama-4") ||
-            lower.contains("scout") ||
-            lower.contains("maverick") ||
+            lower.contains("qwen3.8") ||
+            lower.contains("omni") ||
             lower.contains("gemma-4") ||
             lower == "openrouter/free"
     }

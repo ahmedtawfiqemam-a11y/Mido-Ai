@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Process
+import com.mido.ai.data.agy.AgyGrpcClient
+import com.mido.ai.data.agy.AgyHubManager
+import com.mido.ai.data.agy.AgyInstaller
 import com.mido.ai.data.local.AppDatabase
 import com.mido.ai.data.local.SettingsManager
 import com.mido.ai.data.remote.AiClient
@@ -28,6 +31,15 @@ class MidoAiApp : Application() {
     lateinit var cloudSyncManager: CloudSyncManager
         private set
 
+    lateinit var agyInstaller: AgyInstaller
+        private set
+
+    lateinit var agyHubManager: AgyHubManager
+        private set
+
+    lateinit var agyGrpcClient: AgyGrpcClient
+        private set
+
     @Volatile
     var startupInitError: String? = null
         private set
@@ -43,6 +55,9 @@ class MidoAiApp : Application() {
             settingsManager = SettingsManager(this)
             aiClient = AiClient(settingsManager)
             cloudSyncManager = CloudSyncManager(this, database.chatDao(), settingsManager)
+            agyInstaller = AgyInstaller(this)
+            agyHubManager = AgyHubManager(this, agyInstaller)
+            agyGrpcClient = AgyGrpcClient(agyHubManager)
             settingsManager.onSyncedSettingsChanged = { cloudSyncManager.schedulePushSettings() }
         } catch (t: Throwable) {
             val report = formatCrashReport("MidoAiApp.onCreate", t)

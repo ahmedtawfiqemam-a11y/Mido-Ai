@@ -10,7 +10,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,6 +133,15 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     val cloudSyncState by viewModel.cloudSyncState.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val postUpdateChangelog by viewModel.postUpdateChangelog.collectAsState()
+    val showGoogleSignInGate by viewModel.showGoogleSignInGate.collectAsState()
+    val isGoogleGateLoading by viewModel.isGoogleGateLoading.collectAsState()
+    val googleGateError by viewModel.googleGateError.collectAsState()
+    val agyInstallState by viewModel.agyInstallState.collectAsState()
+    val agyHubStatus by viewModel.agyHubStatus.collectAsState()
+    val agyAuthProfile by viewModel.agyAuthProfile.collectAsState()
+    val isAgyAuthBusy by viewModel.isAgyAuthBusy.collectAsState()
+    val agyActionMessage by viewModel.agyActionMessage.collectAsState()
+    val shouldDisplaySignInGate = showGoogleSignInGate && cloudUser == null
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -155,6 +168,10 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     var imageEditorRequest by remember { mutableStateOf<Triple<String, List<ImagePinComment>, Boolean>?>(null) }
     var isQueueWindowOpen by remember { mutableStateOf(true) }
     val view = LocalView.current
+
+    LaunchedEffect(Unit) {
+        viewModel.trySilentGoogleRestoreIfNeeded(context)
+    }
 
     LaunchedEffect(viewModel, view) {
         viewModel.streamingHapticEvent.collect { isConfirm ->
@@ -222,6 +239,16 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
             onResetUpdateNotice = { viewModel.resetUpdateBannerState() },
             onTestProvider = { provider -> viewModel.testProvider(provider) },
             onClearAllHistory = { viewModel.clearAllHistory() },
+            agyInstallState = agyInstallState,
+            agyHubStatus = agyHubStatus,
+            agyAuthProfile = agyAuthProfile,
+            isAgyAuthBusy = isAgyAuthBusy,
+            agyActionMessage = agyActionMessage,
+            onInstallAgy = { viewModel.installOrUpdateAntigravity() },
+            onStartAgyHub = { viewModel.startAgyHubAndSyncModels() },
+            onStopAgyHub = { viewModel.stopAgyHub() },
+            onLoginAgyGoogle = { viewModel.loginAntigravityWithGoogle(context) },
+            onLogoutAgy = { viewModel.logoutAntigravity() },
             onBack = { showSettings = false }
         )
         UpdateDialog(
@@ -480,12 +507,22 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
         ModelPickerSheet(
             settings = settings,
             isRefreshingModels = isRefreshingModels,
-            hasKeyForProvider = { viewModel.settingsManager.getEffectiveKeys(it).isNotEmpty() },
+            hasKeyForProvider = { provider ->
+                if (provider == com.mido.ai.data.remote.AiProvider.ANTIGRAVITY) {
+                    agyAuthProfile.isLoggedIn
+                } else {
+                    viewModel.settingsManager.getEffectiveKeys(provider).isNotEmpty()
+                }
+            },
             getModelsForProvider = { viewModel.getModelsFor(it) },
             onSelectModel = viewModel::selectModel,
             onSelectReasoning = viewModel::setReasoningEffort,
             onToggleAutoFallback = { viewModel.settingsManager.setAutoFallback(it) },
             onRefreshModels = viewModel::refreshLiveModels,
+            onOpenAgySetup = {
+                settingsInitialPage = SettingsPage.ACCOUNT
+                showSettings = true
+            },
             onDismiss = { showModelPicker = false }
         )
     }
@@ -685,7 +722,7 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
     )
 
     postUpdateChangelog?.let { changelog ->
-        if (updateState is UpdateState.Idle) {
+        if (updateState is UpdateState.Idle && !shouldDisplaySignInGate) {
             WhatsNewDialog(
                 versionName = BuildConfig.VERSION_NAME,
                 changelog = changelog,
@@ -693,6 +730,19 @@ fun ChatRootScreen(viewModel: ChatViewModel) {
                 onDismiss = viewModel::dismissPostUpdateChangelog
             )
         }
+    }
+
+    AnimatedVisibility(
+        visible = shouldDisplaySignInGate,
+        enter = fadeIn(tween(260)),
+        exit = fadeOut(tween(240))
+    ) {
+        GoogleSignInScreen(
+            isLoading = isGoogleGateLoading,
+            errorMessage = googleGateError,
+            onGoogleSignInClick = { viewModel.signInWithGoogleFromGate(context) },
+            onSkipClick = { viewModel.dismissGoogleSignInGate() }
+        )
     }
 }
 
