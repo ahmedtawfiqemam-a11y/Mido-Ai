@@ -15,7 +15,7 @@ firebaseBom = "34.10.0"
 credentials = "1.5.0"
 googleId = "1.1.1"
 pdfboxAndroid = "2.0.27.0"
-wire = "7.0.4"
+wire = "5.5.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
