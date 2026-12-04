@@ -229,8 +229,7 @@ class AgyGrpcClient(
             watcherJob.cancel()
 
             if (authUrl.isNullOrBlank()) {
-                val errText = authResult?.general_error?.message?.takeIf { it.isNotBlank() }
-                    ?: authResult?.ui_message?.takeIf { it.isNotBlank() }
+                val errText = authResult?.ui_message?.takeIf { it.isNotBlank() }
                     ?: "تعذر الحصول على رابط تسجيل الدخول من Antigravity"
                 error(errText)
             }
